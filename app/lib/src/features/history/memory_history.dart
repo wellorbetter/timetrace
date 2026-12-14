@@ -11,6 +11,7 @@ import '../memory/project_book.dart';
 import '../memory/recall.dart';
 import '../quick_note/quick_note.dart';
 import '../first_visit/first_visit.dart';
+import '../activity_events/activity_events.dart';
 import '../privacy_cleanup/privacy_cleanup.dart';
 import '../review_flow/review_flow.dart';
 import '../daily_review/daily_review.dart';
@@ -160,6 +161,7 @@ class MemoryHistory extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               FirstVisit(book),
+              ActivityEvents(book),
               ProjectSuggestions(book),
               MemoryDays(book, selection, ref.read(browsingClockProvider)()),
             ],
@@ -240,6 +242,10 @@ class MemoryDays extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 10),
                             child: SelectableText(row.note),
                           ),
+                        if (book.sources[row.id] case final List<Moment> sources)
+                          ExpansionTile(title: Text('查看 ${sources.length} 段依据'),children:[
+                            for(final m in sources) ListTile(title:Text('${m.stamp} – ${m.end.toLocal().toString().substring(11,16)} · ${m.app}')),
+                          ]),
                         if (row.project.isNotEmpty) FollowControls(book, row),
                       ],
                     ),

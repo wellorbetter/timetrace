@@ -70,6 +70,9 @@ class ProjectBook extends ChangeNotifier {
     for (final row in (data['links'] as Map? ?? {}).entries) {
       links[row.key] = List<String>.from(row.value);
     }
+    for (final entry in (data['sources'] as Map? ?? {}).entries) {
+      sources[entry.key] = [for(final row in entry.value) Moment.fromJson(row)];
+    }
     for (final item in data['moments']) {
       final m = Moment.fromJson(item);
       moments[m.id] = m;
@@ -102,6 +105,7 @@ class ProjectBook extends ChangeNotifier {
     save();
   }
 
+  final sources = <String, List<Moment>>{};
   final moments = <String, Moment>{};
   final aliases = <({String app, String alias, String project})>{};
   Iterable<Moment> get visible => moments.values.where((m) => !m.excluded);
@@ -197,6 +201,7 @@ class ProjectBook extends ChangeNotifier {
     for (final step in steps.values) {
       if (step.evidenceId == id) step.clearEvidence();
     }
+    sources.remove(id);
     final old = moments.remove(id);
     if (old != null) _invalidate(old.project);
     // Candidate links contain only timestamps. A missing target is shown as unavailable.
@@ -237,6 +242,7 @@ class ProjectBook extends ChangeNotifier {
           'repeated': repeated.toList(),
           'dirty': dirty.toList(),
           'links': links,
+          'sources': sources,
           'moments': moments.values.toList(),
           'aliases': [
             for (final r in aliases)
