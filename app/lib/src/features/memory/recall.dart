@@ -5,6 +5,7 @@ import 'moment_editor.dart';
 import 'follow_controls.dart';
 import 'project_book.dart';
 import 'weekly_review.dart';
+import 'follow_center.dart';
 
 class RecallButton extends ConsumerWidget {
   const RecallButton({super.key});
@@ -36,6 +37,14 @@ class _RecallState extends ConsumerState<RecallDialog> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           const Text('项目与决定'),
+          TextButton.icon(
+            icon: const Icon(Icons.task_alt_rounded, size: 18),
+            label: const Text('跟进与授权'),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const FollowCenter(),
+            ),
+          ),
           TextButton.icon(
             icon: const Icon(Icons.date_range_outlined, size: 18),
             label: const Text('七天回顾'),

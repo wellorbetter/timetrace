@@ -4,7 +4,8 @@ import 'local_share.dart';
 import 'project_book.dart';
 
 class FollowControls extends StatelessWidget {
-  const FollowControls(this.book, this.m, {super.key});
+  const FollowControls(this.book, this.m, {this.manage = false, super.key});
+  final bool manage;
   final ProjectBook book;
   final Moment m;
   Future<void> _edit(BuildContext context, FollowUp? step) async {
@@ -138,7 +139,22 @@ class FollowControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ShareAction(book, step),
+        if (!manage)
+          ShareAction(book, step)
+        else if (step.pairing != null)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(step.canFinish ? '本机共享 · 可确认完成' : '本机共享 · 只读'),
+              TextButton(
+                onPressed: () {
+                  step.unlink();
+                  book.save();
+                },
+                child: const Text('撤销本机共享'),
+              ),
+            ],
+          ),
         if (step.phase != null) Text(step.phase!.label),
         Text('下一步 · ${step.action}'),
         Text(
@@ -154,10 +170,13 @@ class FollowControls extends StatelessWidget {
             ),
             TextButton(
               onPressed: () {
-                step.later = now.add(const Duration(hours: 1));
+                final current = DateTime.now();
+                step.later = step.later?.isAfter(current) == true
+                    ? null
+                    : current.add(const Duration(hours: 1));
                 book.save();
               },
-              child: const Text('一小时后'),
+              child: Text(step.later?.isAfter(now) == true ? '恢复跟进' : '一小时后'),
             ),
             for (final status in [FollowStatus.done, FollowStatus.cancelled])
               TextButton(
