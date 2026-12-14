@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../feedback/rating.dart';
+
 enum ProgressPhase {
   filtered('本机判定 · 未唤醒'),
   requested('判定相关 · 已请求'),
@@ -44,6 +46,7 @@ class FollowUp {
     canFinish = false;
   }
 
+  Rating? rating;
   ProgressPhase? phase;
   void clearEvidence() {
     evidenceId = null;
@@ -67,6 +70,7 @@ class FollowUp {
       action = row['action'],
       trigger = Trigger.values.byName(row['trigger']),
       until = DateTime.parse(row['until']) {
+    if (row['rating'] != null) rating = Rating.values.byName(row['rating']);
     pairing = row['pairing'];
     sharedSummary = row['summary'];
     canFinish = row['canFinish'] ?? false;
@@ -81,6 +85,7 @@ class FollowUp {
       'summary': sharedSummary,
       'canFinish': canFinish,
     },
+    if (rating != null) 'rating': rating!.name,
     'phase': phase?.name,
     'evidenceId': evidenceId,
     'id': id,

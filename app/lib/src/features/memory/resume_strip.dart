@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../bridge/accounting.dart';
 import '../browsing/providers/feed_projection_provider.dart';
+import '../feedback/feedback.dart';
 import 'follow_controls.dart';
 import 'follow_up.dart';
 import 'moment_editor.dart';
@@ -145,6 +146,7 @@ class _ResumeState extends ConsumerState<ResumeStrip> {
                               child: const Text('导入后仍有两份，建议复查去重逻辑 · 查看依据'),
                             ),
                           FollowControls(book, m),
+                          ReminderFeedback(book, book.steps[m.id]!),
                         ],
                       ),
                     ),
