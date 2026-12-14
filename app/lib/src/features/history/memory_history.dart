@@ -10,6 +10,7 @@ import '../memory/follow_controls.dart';
 import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
 import '../memory/recall.dart';
+import '../daily_review/daily_review.dart';
 
 enum HistoryLayer { apps, memory }
 
@@ -48,6 +49,7 @@ class HistorySwitch extends ConsumerWidget {
             onSelected: (_) =>
                 ref.read(historyLayerProvider.notifier).select(layer),
           ),
+        TextButton.icon(onPressed:()=>openDailyReview(context,ref),icon:const Icon(Icons.today_outlined,size:18),label:const Text('每日回顾')),
       ],
     );
   }
