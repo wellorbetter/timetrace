@@ -12,6 +12,7 @@ import '../browsing/providers/diary_generation_provider.dart';
 import '../dashboard/providers/dashboard_provider.dart'
     show projectAccountingSnapshot;
 import '../memory/event_diary.dart';
+import '../diary_writer/diary_writer.dart';
 import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
 import '../quick_note/quick_note.dart';
@@ -184,6 +185,16 @@ class DailyReview extends ConsumerWidget {
       builder: (context, _) {
         final events = EventDiary(book, start, end);
         final content = events.compose(summary.value ?? '').trim();
+        void retain(String text, DiaryCandidateSource type) {
+          final candidate = ref.read(diaryCandidatesProvider.notifier).add(
+            source: type, startUtc: start.toUtc().toIso8601String(),
+            endUtc: end.toUtc().toIso8601String(), saveDate: dayKey(day), content: text);
+          book.link(candidate.id, events.rows.map((m) => m.id));
+          if (today) clock.skip(day);
+          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('已放入日记候选，确认后再保存为日记。')));
+        }
         return AlertDialog(
           title: Text('每日回顾 · ${dayKey(day)}'),
           content: SizedBox(
@@ -236,7 +247,7 @@ class DailyReview extends ConsumerWidget {
                   if (events.hasExclusions) const Text('有已排除时段，省略整日应用汇总。'),
                   const SizedBox(height: 12),
                   Text(
-                    '今天的记忆 · ${events.rows.length}',
+                    '当日记忆 · ${events.rows.length}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   for (final m in events.rows)
@@ -246,7 +257,17 @@ class DailyReview extends ConsumerWidget {
                       subtitle: Text('${m.stamp} · ${m.project}'),
                       onTap: () => editMoment(context, book, m),
                     ),
-                  if (events.rows.isEmpty) const Text('还没有补充。留下一句今天的决定吧。'),
+                  if (events.rows.isEmpty) const Text('还没有补充。留下一句当天的决定吧。'),
+                  if (events.rows.isNotEmpty) TextButton.icon(
+                    onPressed: () async {
+                      final draft = await showDialog<({String text, bool generated})>(
+                        context: context, builder: (_) => DiaryWriter(events.rows));
+                      if (draft != null && context.mounted) {
+                        retain(draft.text, draft.generated ? DiaryCandidateSource.ai : DiaryCandidateSource.local);
+                      }
+                    },
+                    icon: const Icon(Icons.edit_note), label: const Text('写成日记'),
+                  ),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: QuickNoteButton(day: day),
@@ -266,23 +287,7 @@ class DailyReview extends ConsumerWidget {
                       content.isEmpty ||
                       events.hasExclusions && events.rows.isEmpty
                   ? null
-                  : () {
-                      final candidate = ref
-                          .read(diaryCandidatesProvider.notifier)
-                          .add(
-                            source: DiaryCandidateSource.local,
-                            startUtc: start.toUtc().toIso8601String(),
-                            endUtc: end.toUtc().toIso8601String(),
-                            saveDate: dayKey(day),
-                            content: content,
-                          );
-                      book.link(candidate.id, events.rows.map((m) => m.id));
-                      if (today) clock.skip(day);
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('已放入日记候选，确认后再保存为日记。')),
-                      );
-                    },
+                  : () => retain(content, DiaryCandidateSource.local),
               child: const Text('保留为日记候选'),
             ),
           ],
