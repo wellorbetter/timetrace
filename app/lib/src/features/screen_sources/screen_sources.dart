@@ -78,11 +78,13 @@ class ScreenSession {
                 at == null ||
                 at.isBefore(_cursor) ||
                 at.isAfter(until) ||
-                text.trim().isEmpty)
+                text.trim().isEmpty) {
               continue;
+            }
             final key = 'screen:$frame:${at.microsecondsSinceEpoch}';
-            if (!_seen.contains(key))
+            if (!_seen.contains(key)) {
               batch[key] = SourceText(key, name, at, text);
+            }
           }
         }
         if (data.length < pageSize) break;
@@ -101,11 +103,13 @@ class ScreenSession {
   Future<List> _page(Uri uri) async {
     final request = await _client.getUrl(uri);
     request.followRedirects = false;
-    if (token.isNotEmpty)
+    if (token.isNotEmpty) {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    }
     final response = await request.close();
-    if (response.statusCode != 200)
+    if (response.statusCode != 200) {
       throw const HttpException('Screen source unavailable');
+    }
     final value = jsonDecode(await utf8.decoder.bind(response).join());
     if (value case {'data': List rows}) return rows;
     throw const FormatException('Expected OCR list');

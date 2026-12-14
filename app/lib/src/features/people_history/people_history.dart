@@ -225,8 +225,9 @@ class _PeopleHistoryState extends State<PeopleHistory> {
       ),
     );
     if (!mounted || save != true) return;
-    if (!v.save(id!, c.source, summary, task: task, replaces: replaces))
+    if (!v.save(id!, c.source, summary, task: task, replaces: replaces)) {
       message('该来源已经保存');
+    }
     setState(() {
       chosen = id;
       pending.remove(c);
@@ -276,14 +277,16 @@ class _PeopleHistoryState extends State<PeopleHistory> {
       for (final frame in frames) {
         if (!mounted || session != active) return;
         if (v.contains(frame.key) ||
-            pending.any((c) => c.source.key == frame.key))
+            pending.any((c) => c.source.key == frame.key)) {
           continue;
+        }
         final c = await judge.judge(frame, model: model);
         if (!mounted || session != active) return;
         if (c != null) setState(() => pending.add(c));
       }
-      if (mounted && session == active)
+      if (mounted && session == active) {
         timer = Timer(const Duration(seconds: 15), () => poll(active));
+      }
     } on Exception {
       if (!mounted || session != active) return;
       setState(stop);
@@ -344,8 +347,9 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                         '自我画像': me['profile'],
                         '当前目标': me['goals'],
                       }, requiredFirst: false);
-                      if (mounted && r != null)
+                      if (mounted && r != null) {
                         setState(() => v.describe(r[0], r[1]));
+                      }
                     },
                     child: const Text('我的资料'),
                   ),
@@ -463,11 +467,12 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                             {},
                             save: '删除',
                           );
-                          if (ok != null && mounted)
+                          if (ok != null && mounted) {
                             setState(() {
                               v.removePerson(chosen!);
                               chosen = null;
                             });
+                          }
                         },
                       ),
                     ],
@@ -504,6 +509,7 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                           : "待完成"}',
                     ),
                     children: [
+                      if (e['replaces'] != null) Text('替代事件 #${e["replaces"]}'),
                       SelectableText(e['raw']),
                       Wrap(
                         children: [
@@ -522,8 +528,9 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                                 {},
                                 save: '删除',
                               );
-                              if (ok != null && mounted)
+                              if (ok != null && mounted) {
                                 setState(() => v.forget(e['id']));
+                              }
                             },
                             child: const Text('删除原文'),
                           ),

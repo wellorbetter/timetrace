@@ -39,11 +39,13 @@ void main() {
     expect(v.timeline(p), hasLength(2));
     final now = v.timeline(p, pending: true).single;
     expect(now['summary'], '周日');
+    expect(now['replaces'], id);
     v.finish(now['id']);
     expect(v.timeline(p, pending: true), isEmpty);
     v.forget(now['id']);
     expect(v.timeline(p, history: false), isEmpty);
     expect(v.timeline(p).single['historical'], 1);
+    expect(v.db.select('SELECT * FROM revisions'), isEmpty);
   });
   test('不能替换他人记录，授权视图即时生效', () {
     v.save(p, src('a'), '待定');

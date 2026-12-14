@@ -40,8 +40,9 @@ def query(db, request):
     after, before = request.get("after", 0), request.get("before", 2**63 - 1)
     if type(after) is not int or type(before) is not int or after >= before:
         raise ValueError()
-    sql = ("SELECT id,person,at,app,summary,task,done,historical "
-           "FROM recall_events WHERE person=? AND at>=? AND at<?")
+    sql = ("SELECT id,person,at,app,summary,task,done,historical,prior AS replaces "
+           "FROM recall_events LEFT JOIN revisions ON updated=id "
+           "WHERE person=? AND at>=? AND at<?")
     params = [person, after, before]
     if operation == "list_commitments":
         sql += " AND task=1 AND done=0 AND historical=0"

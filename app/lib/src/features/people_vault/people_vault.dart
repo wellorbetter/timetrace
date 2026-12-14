@@ -10,7 +10,9 @@ class SourceText {
 class PeopleVault {
   static PeopleVault open() {
     final root = Platform.environment['LOCALAPPDATA'];
-    if (root == null) throw StateError('Missing local application directory');
+    if (root == null) {
+      throw const FileSystemException('Missing local application directory');
+    }
     final folder = Directory('$root/TimeTrace')..createSync(recursive: true);
     return PeopleVault(sqlite3.open('${folder.path}/people.sqlite'));
   }
@@ -33,6 +35,10 @@ class PeopleVault {
         source TEXT UNIQUE NOT NULL, app TEXT NOT NULL, at INTEGER NOT NULL,
         raw TEXT NOT NULL, summary TEXT NOT NULL, task INTEGER NOT NULL,
         done INTEGER NOT NULL DEFAULT 0, historical INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS revisions(
+        updated INTEGER PRIMARY KEY REFERENCES events ON DELETE CASCADE,
+        prior INTEGER UNIQUE NOT NULL REFERENCES events ON DELETE CASCADE
       );
       CREATE INDEX IF NOT EXISTS timeline ON events(person,at DESC);
       CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(summary,raw,tokenize='trigram');
@@ -88,8 +94,9 @@ class PeopleVault {
     bool task = false,
     int? replaces,
   }) {
-    if (source.text.trim().isEmpty || summary.trim().isEmpty)
+    if (source.text.trim().isEmpty || summary.trim().isEmpty) {
       throw ArgumentError('Text required');
+    }
     db.execute('BEGIN IMMEDIATE');
     try {
       db.execute(
@@ -111,8 +118,13 @@ class PeopleVault {
           'UPDATE events SET historical=1 WHERE id=? AND person=? AND historical=0 AND id<>?',
           [replaces, person, db.lastInsertRowId],
         );
-        if (db.updatedRows != 1)
+        if (db.updatedRows != 1) {
           throw StateError('Select a current event for this person');
+        }
+        db.execute('INSERT INTO revisions(updated,prior) VALUES(?,?)', [
+          db.lastInsertRowId,
+          replaces,
+        ]);
       }
       db.execute('COMMIT');
       return inserted;
@@ -131,7 +143,8 @@ class PeopleVault {
     final term = query.trim();
     final long = term.runes.length >= 3;
     return db.select(
-      """SELECT * FROM events WHERE person=?
+      """SELECT events.*, revisions.prior AS replaces FROM events
+      LEFT JOIN revisions ON revisions.updated=events.id WHERE person=?
       ${pending ? 'AND task=1 AND done=0' : ''}
       ${pending || !history ? 'AND historical=0' : ''}
       ${long ? 'AND id IN (SELECT rowid FROM words WHERE words MATCH ?)' : 'AND (instr(summary,?) OR instr(raw,?))'}

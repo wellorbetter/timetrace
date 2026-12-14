@@ -97,8 +97,9 @@ class LocalJev {
     final response = await req.close();
     if (response.statusCode != 200) return null;
     final payload = jsonDecode(await utf8.decoder.bind(response).join());
-    if (payload case {'message': {'content': String content}})
+    if (payload case {'message': {'content': String content}}) {
       return jsonDecode(content);
+    }
     return null;
   }
 }

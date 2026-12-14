@@ -32,7 +32,7 @@ void main() {
             'event': event,
             'query': query,
             'history': history,
-            if (before != null) 'before': before,
+            'before': ?before,
           }),
         ),
       );
@@ -67,6 +67,7 @@ void main() {
         person: p,
       ))['rows'].single;
       expect(result['summary'], '周日见');
+      expect(result['replaces'], 1);
       expect(result.containsKey('raw'), false);
     }
     expect(
