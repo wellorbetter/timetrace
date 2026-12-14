@@ -31,7 +31,9 @@ class FollowUp {
   String? pairing;
   String? sharedSummary;
   bool canFinish = false;
-  void share(String summary, {required bool writable}) {
+  bool canSnooze = false;
+  String get sharedRights => [if (canFinish) "可确认完成", if (canSnooze) "可延后", if (!canFinish && !canSnooze) "只读"].join("、");
+  void share(String summary, {required bool writable, bool snooze = false}) {
     final random = Random.secure();
     pairing = List.generate(
       24,
@@ -39,12 +41,14 @@ class FollowUp {
     ).join();
     sharedSummary = summary;
     canFinish = writable;
+    canSnooze = snooze;
   }
 
   void unlink() {
     pairing = null;
     sharedSummary = null;
     canFinish = false;
+    canSnooze = false;
   }
 
   Rating? rating;
@@ -75,6 +79,7 @@ class FollowUp {
     pairing = row['pairing'];
     sharedSummary = row['summary'];
     canFinish = row['canFinish'] ?? false;
+    canSnooze = row['canSnooze'] ?? false;
     taskId = row['taskId'];
     evidenceId = row['evidenceId'];
     if (row['phase'] != null) phase = ProgressPhase.values.byName(row['phase']);
@@ -86,6 +91,7 @@ class FollowUp {
       'pairing': pairing,
       'summary': sharedSummary,
       'canFinish': canFinish,
+      if (canSnooze) 'canSnooze': true,
     },
     if (rating != null) 'rating': rating!.name,
     'phase': phase?.name,

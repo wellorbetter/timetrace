@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'follow_up.dart';
+import '../shared_actions/shared_actions.dart';
 import 'project_book.dart';
 
 final sharingProvider = Provider<LocalShare>((ref) {
@@ -62,17 +63,12 @@ class LocalShare {
         !step.until.isAfter(now)) {
       response.statusCode = 403;
     } else if (request.method == 'POST' &&
-        (!step.canFinish ||
-            request.headers['x-confirm']?.join(',') != 'complete' ||
-            (step.status != FollowStatus.done && !step.due(now)))) {
+        !applyConfirmedAction(step, request.headers['x-confirm']?.join(','), now)) {
       response.statusCode = 403;
     } else if (request.method != 'GET' && request.method != 'POST') {
       response.statusCode = 405;
     } else {
-      if (request.method == 'POST' && step.status != FollowStatus.done) {
-        step.status = FollowStatus.done;
-        book.save();
-      }
+      if (request.method == 'POST') book.save();
       response.write(
         jsonEncode({
           'id': step.id,
@@ -83,6 +79,7 @@ class LocalShare {
               : 'waiting',
           if (step.due(now)) 'summary': step.sharedSummary,
           'canFinish': step.canFinish,
+          if (step.canSnooze) 'canSnooze': true,
         }),
       );
     }
@@ -105,6 +102,7 @@ class ShareAction extends ConsumerWidget {
         if (!context.mounted) return;
         var summary = step.sharedSummary ?? step.action;
         var writable = step.canFinish;
+        var snooze = step.canSnooze;
         await showDialog<void>(
           context: context,
           builder: (context) => StatefulBuilder(
@@ -136,8 +134,13 @@ class ShareAction extends ConsumerWidget {
                           title: const Text('允许在助手中确认完成'),
                           onChanged: (v) => update(() => writable = v!),
                         ),
+                        CheckboxListTile(
+                          value: snooze,
+                          title: const Text('允许在助手中延后一小时'),
+                          onChanged: (v) => update(() => snooze = v!),
+                        ),
                       ] else ...[
-                        Text('${step.canFinish ? "可确认完成" : "只读"} · $summary'),
+                        Text('${step.sharedRights} · $summary'),
                         const Divider(),
                         SelectableText('${step.id}.${step.pairing}'),
                       ],
@@ -156,7 +159,7 @@ class ShareAction extends ConsumerWidget {
                         port == null || summary.isEmpty || summary.length > 240
                         ? null
                         : () {
-                            step.share(summary, writable: writable);
+                            step.share(summary, writable: writable, snooze: snooze);
                             book.save();
                             update(() {});
                           },

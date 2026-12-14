@@ -146,7 +146,7 @@ class FollowControls extends StatelessWidget {
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(step.canFinish ? '本机共享 · 可确认完成' : '本机共享 · 只读'),
+              Text('本机共享 · ${step.sharedRights}'),
               TextButton(
                 onPressed: () {
                   step.unlink();
