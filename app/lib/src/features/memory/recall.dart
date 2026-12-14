@@ -4,6 +4,7 @@ import '../browsing/providers/browsing_provider.dart';
 import 'moment_editor.dart';
 import 'follow_controls.dart';
 import 'project_book.dart';
+import 'weekly_review.dart';
 
 class RecallButton extends ConsumerWidget {
   const RecallButton({super.key});
@@ -30,7 +31,21 @@ class _RecallState extends ConsumerState<RecallDialog> {
   Widget build(BuildContext context) {
     final book = ref.watch(projectBookProvider);
     return AlertDialog(
-      title: const Text('项目与决定'),
+      title: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('项目与决定'),
+          TextButton.icon(
+            icon: const Icon(Icons.date_range_outlined, size: 18),
+            label: const Text('七天回顾'),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => WeeklyReview(book),
+            ),
+          ),
+        ],
+      ),
       content: SizedBox(
         width: 580,
         height: 520,
