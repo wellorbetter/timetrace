@@ -103,8 +103,14 @@ void main() {
       (await ask('get_evidence', person: p, event: 2))['rows'].single['raw'],
       '周日去天文馆取票',
     );
+    expect((await ask('open_commitments'))['rows'].single['person'], p);
+    final cross = (await ask('search_events', query: '取票'))['rows'].single;
+    expect(cross.containsKey('raw'), false);
+    expect(cross['id'], 2);
+    expect((await ask('search_events'))['error'], 'invalid_request');
     expect((await ask('list_commitments', person: p))['rows'], hasLength(1));
     db.finish(2);
+    expect((await ask('open_commitments'))['rows'], isEmpty);
     expect((await ask('list_commitments', person: p))['rows'], isEmpty);
     expect(
       (await ask('DELETE FROM people', person: p))['error'],

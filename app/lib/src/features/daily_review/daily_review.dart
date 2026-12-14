@@ -12,6 +12,7 @@ import '../browsing/providers/diary_generation_provider.dart';
 import '../dashboard/providers/dashboard_provider.dart'
     show projectAccountingSnapshot;
 import '../memory/event_diary.dart';
+import '../memory_finder/memory_finder.dart';
 import '../diary_writer/diary_writer.dart';
 import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
@@ -52,7 +53,9 @@ class ReviewClock extends Notifier<ReviewTime> {
           ? minutes
           : null,
       handled: prefs['dailyReviewHandled'] as String?,
-      deferred: DateTime.tryParse(prefs['dailyReviewDeferred'] as String? ?? ''),
+      deferred: DateTime.tryParse(
+        prefs['dailyReviewDeferred'] as String? ?? '',
+      ),
     );
   }
 
@@ -134,7 +137,9 @@ class _InvitationState extends ConsumerState<DailyInvitation>
           ),
           IconButton(
             tooltip: '十五分钟后提醒',
-            onPressed: () => ref.read(reviewTimeProvider.notifier).snooze(ref.read(browsingClockProvider)()),
+            onPressed: () => ref
+                .read(reviewTimeProvider.notifier)
+                .snooze(ref.read(browsingClockProvider)()),
             icon: const Icon(Icons.snooze),
           ),
           IconButton(
@@ -186,15 +191,23 @@ class DailyReview extends ConsumerWidget {
         final events = EventDiary(book, start, end);
         final content = events.compose(summary.value ?? '').trim();
         void retain(String text, DiaryCandidateSource type) {
-          final candidate = ref.read(diaryCandidatesProvider.notifier).add(
-            source: type, startUtc: start.toUtc().toIso8601String(),
-            endUtc: end.toUtc().toIso8601String(), saveDate: dayKey(day), content: text);
+          final candidate = ref
+              .read(diaryCandidatesProvider.notifier)
+              .add(
+                source: type,
+                startUtc: start.toUtc().toIso8601String(),
+                endUtc: end.toUtc().toIso8601String(),
+                saveDate: dayKey(day),
+                content: text,
+              );
           book.link(candidate.id, events.rows.map((m) => m.id));
           if (today) clock.skip(day);
           Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('已放入日记候选，确认后再保存为日记。')));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('已放入日记候选，确认后再保存为日记。')));
         }
+
         return AlertDialog(
           title: Text('每日回顾 · ${dayKey(day)}'),
           content: SizedBox(
@@ -204,18 +217,20 @@ class DailyReview extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (today) SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('每日邀请我回顾'),
-                    subtitle: const Text('仅在应用内提示，不自动发送或写入日记。'),
-                    value: minutes != null,
-                    onChanged: (on) => clock.save(
-                      ReviewTime(
-                        minutes: on ? 21 * 60 : null,
-                        handled: policy.handled,
+                  if (today) EvidencePanel(book, agenda: true),
+                  if (today)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('每日邀请我回顾'),
+                      subtitle: const Text('仅在应用内提示，不自动发送或写入日记。'),
+                      value: minutes != null,
+                      onChanged: (on) => clock.save(
+                        ReviewTime(
+                          minutes: on ? 21 * 60 : null,
+                          handled: policy.handled,
+                        ),
                       ),
                     ),
-                  ),
                   if (today && minutes != null)
                     TextButton(
                       onPressed: () async {
@@ -258,16 +273,26 @@ class DailyReview extends ConsumerWidget {
                       onTap: () => editMoment(context, book, m),
                     ),
                   if (events.rows.isEmpty) const Text('还没有补充。留下一句当天的决定吧。'),
-                  if (events.rows.isNotEmpty) TextButton.icon(
-                    onPressed: () async {
-                      final draft = await showDialog<({String text, bool generated})>(
-                        context: context, builder: (_) => DiaryWriter(events.rows));
-                      if (draft != null && context.mounted) {
-                        retain(draft.text, draft.generated ? DiaryCandidateSource.ai : DiaryCandidateSource.local);
-                      }
-                    },
-                    icon: const Icon(Icons.edit_note), label: const Text('写成日记'),
-                  ),
+                  if (events.rows.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () async {
+                        final draft =
+                            await showDialog<({String text, bool generated})>(
+                              context: context,
+                              builder: (_) => DiaryWriter(events.rows),
+                            );
+                        if (draft != null && context.mounted) {
+                          retain(
+                            draft.text,
+                            draft.generated
+                                ? DiaryCandidateSource.ai
+                                : DiaryCandidateSource.local,
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.edit_note),
+                      label: const Text('写成日记'),
+                    ),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: QuickNoteButton(day: day),

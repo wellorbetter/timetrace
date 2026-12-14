@@ -21,6 +21,19 @@ def query(db, request):
             "SELECT id,name,alias,relation FROM recall_people "
             "WHERE name=? OR alias=? ORDER BY id LIMIT 20", (term, term)
         )
+    if operation in ("search_events", "open_commitments"):
+        scope = request.get("scope", "personal")
+        if scope not in ("personal", "work") or (not term and operation == "search_events"):
+            raise ValueError()
+        sql = ("SELECT id,person,name,summary,at,task,done,owner,due "
+               "FROM recall_agenda WHERE work=? AND historical=0")
+        params = [int(scope == "work")]
+        if operation == "open_commitments":
+            sql += " AND owner='self' AND task=1 AND done=0"
+        if term:
+            sql += " AND (instr(raw,?) OR instr(summary,?) OR instr(name,?))"
+            params.extend((term, term, term))
+        return db.execute(sql + " ORDER BY due IS NULL,due,at DESC,id DESC LIMIT 20", params)
     person = request.get("person")
     if type(person) is not int or person < 0:
         raise ValueError()

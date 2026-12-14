@@ -15,3 +15,7 @@
 - 更正、删除和排除立即影响回答。
 
 在 Flutter 项目目录执行 `flutter test --no-pub test/features/memory_questions_test.dart`。桌面交互和目标环境检查另行记录。
+
+## 跨来源查找
+
+人物线索、当前待办与工作范围见[记忆查询](../memory_finder/README.md)。

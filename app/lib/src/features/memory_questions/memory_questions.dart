@@ -6,10 +6,16 @@ import '../memory/event_diary.dart';
 import '../preferences/preferences.dart';
 import '../memory/project_book.dart';
 import '../memory/follow_up.dart';
+import '../memory_finder/memory_finder.dart';
 
 typedef Citation = ({Moment source, String text});
 
-List<Citation> askBook(ProjectBook book, String query, DateTime now,{bool broad=false}) {
+List<Citation> askBook(
+  ProjectBook book,
+  String query,
+  DateTime now, {
+  bool broad = false,
+}) {
   final q = normalizeConcepts(query.trim());
   if (q.isEmpty) return [];
   final day = DateTime(now.year, now.month, now.day);
@@ -37,10 +43,17 @@ List<Citation> askBook(ProjectBook book, String query, DateTime now,{bool broad=
   );
   final hits = <Citation>[];
   final records = EventDiary(book, start ?? DateTime(1), end ?? offset(1));
-  final named = broad ? book.visible.map((m)=>m.project).where((p)=>p.isNotEmpty && q.contains(normalizeConcepts(p))).toSet().toList() : <String>[];
-  named.sort((a,b)=>b.length.compareTo(a.length));
+  final named = broad
+      ? book.visible
+            .map((m) => m.project)
+            .where((p) => p.isNotEmpty && q.contains(normalizeConcepts(p)))
+            .toSet()
+            .toList()
+      : <String>[];
+  named.sort((a, b) => b.length.compareTo(a.length));
   for (final m in records.rows.reversed) {
-    if (!broad && term.isNotEmpty &&
+    if (!broad &&
+        term.isNotEmpty &&
         ![
           m.project,
           m.note,
@@ -51,7 +64,12 @@ List<Citation> askBook(ProjectBook book, String query, DateTime now,{bool broad=
     if (named.isNotEmpty && m.project != named.first) continue;
     if (decision && !m.decision) continue;
     final step = book.steps[m.id];
-    if (steps && (step == null || step.status != FollowStatus.active || !step.until.isAfter(now))) continue;
+    if (steps &&
+        (step == null ||
+            step.status != FollowStatus.active ||
+            !step.until.isAfter(now))) {
+      continue;
+    }
     final text = steps ? step!.action : m.note;
     if (text.isEmpty || (reason && !RegExp('因为|为了|原因|由于').hasMatch(text))) {
       continue;
@@ -72,7 +90,8 @@ class AskButton extends StatelessWidget {
       String query = '';
       var scope = RecallScope();
       List<Moment>? ranked;
-      bool busy = false;
+      bool busy = false, work = false;
+      String submitted = '';
       int turn = 0;
       showDialog<void>(
         context: context,
@@ -81,37 +100,121 @@ class AskButton extends StatelessWidget {
             title: const Text('问本机记忆'),
             content: SizedBox(
               width: 500,
-              height: 360,
+              height: 440,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
                     autofocus: true,
                     key: ValueKey(turn),
-                    onChanged: (q) => update(() {query = q;ranked = null;}),
-                    onSubmitted: (q) => update(() {scope.resolve(book,q,remember:true);}),
-                    decoration: const InputDecoration(
-                      hintText: '上周相册项目做了什么决定？',
+                    onChanged: (q) => update(() {
+                      query = q;
+                      submitted = '';
+                      ranked = null;
+                    }),
+                    onSubmitted: (q) => update(() {
+                      scope.resolve(book, q, remember: true);
+                      submitted = q.trim();
+                    }),
+                    decoration: InputDecoration(
+                      hintText: '回车同时查找人物与笔记，例如“看展”',
+                      suffixIcon: IconButton(
+                        tooltip: '查找所有来源',
+                        onPressed: () => update(() => submitted = query.trim()),
+                        icon: const Icon(Icons.search),
+                      ),
                     ),
                   ),
-                  Wrap(children:[
-                    TextButton(onPressed:()=>update((){turn++;query='';ranked=null;scope=RecallScope();}),child:const Text('清空上下文')),
-                    TextButton(onPressed:busy||query.trim().isEmpty?null:()async{
-                      final text=query;
-                      final pool=askBook(book,scope.resolve(book,query),DateTime.now(),broad:true).take(40).toList();
-                      if(pool.isEmpty){update(()=>ranked=[]);return;}
-                      update(()=>busy=true);
-                      try{
-                        final indices=await previewSearch(context,[query,...pool.map((h)=>h.text)]);
-                        if(indices!=null&&context.mounted&&text==query){
-                          ranked=[for(final i in indices)pool[i].source];
-                        }
-                      }on Exception{
-                        if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('本机向量服务暂不可用，保留关键词结果。')));
-                      }finally{if(context.mounted)update(()=>busy=false);}
-                    },child:Text(busy?'检索中…':'语义匹配')),
-                  ]),
-                  Text('回车记住范围 · ${scope.period} ${scope.project}${ranked==null?"":" · 语义相关"}'),
+                  Wrap(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('生活'),
+                        selected: !work,
+                        onSelected: (_) => update(() {
+                          work = false;
+                          ranked = null;
+                          scope = RecallScope();
+                        }),
+                      ),
+                      ChoiceChip(
+                        label: const Text('工作'),
+                        selected: work,
+                        onSelected: (_) => update(() {
+                          work = true;
+                          ranked = null;
+                          scope = RecallScope();
+                        }),
+                      ),
+                      TextButton(
+                        onPressed: () => update(() {
+                          turn++;
+                          query = '';
+                          submitted = '';
+                          ranked = null;
+                          scope = RecallScope();
+                          work = false;
+                        }),
+                        child: const Text('清空上下文'),
+                      ),
+                      TextButton(
+                        onPressed: busy || query.trim().isEmpty
+                            ? null
+                            : () async {
+                                final text = query;
+                                final pool =
+                                    askBook(
+                                          book,
+                                          scope.resolve(book, query),
+                                          DateTime.now(),
+                                          broad: true,
+                                        )
+                                        .where(
+                                          (h) =>
+                                              book.workProjects.contains(
+                                                h.source.project,
+                                              ) ==
+                                              work,
+                                        )
+                                        .take(40)
+                                        .toList();
+                                if (pool.isEmpty) {
+                                  update(() => ranked = []);
+                                  return;
+                                }
+                                update(() => busy = true);
+                                try {
+                                  final indices = await previewSearch(context, [
+                                    query,
+                                    ...pool.map((h) => h.text),
+                                  ]);
+                                  if (indices != null &&
+                                      context.mounted &&
+                                      text == query) {
+                                    ranked = [
+                                      for (final i in indices) pool[i].source,
+                                    ];
+                                  }
+                                } on Exception {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('本机向量服务暂不可用，保留关键词结果。'),
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (context.mounted) {
+                                    update(() => busy = false);
+                                  }
+                                }
+                              },
+                        child: Text(busy ? '检索中…' : '语义匹配'),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '回车记住范围 · ${scope.period} ${scope.project}${ranked == null ? "" : " · 语义相关"}',
+                  ),
                   const SizedBox(height: 10),
                   Expanded(
                     child: ListenableBuilder(
@@ -131,32 +234,46 @@ class AskButton extends StatelessWidget {
                             ],
                           );
                         }
-                        final hits = askBook(book, scope.resolve(book,query), DateTime.now(), broad:ranked!=null);
-                        if(ranked!=null){
-                          hits.removeWhere((h)=>!ranked!.contains(h.source));
-                          hits.sort((a,b)=>ranked!.indexOf(a.source).compareTo(ranked!.indexOf(b.source)));
-                        }
-                        if (hits.isEmpty) {
-                          return Text(
-                            RegExp('为什么|原因').hasMatch(query)
-                                ? '没有记录明确写出原因。'
-                                : '没有找到可引用的记录。',
+                        final hits = askBook(
+                          book,
+                          scope.resolve(book, query),
+                          DateTime.now(),
+                          broad: ranked != null,
+                        );
+                        hits.removeWhere(
+                          (h) =>
+                              book.workProjects.contains(h.source.project) !=
+                              work,
+                        );
+                        if (ranked != null) {
+                          hits.removeWhere((h) => !ranked!.contains(h.source));
+                          hits.sort(
+                            (a, b) => ranked!
+                                .indexOf(a.source)
+                                .compareTo(ranked!.indexOf(b.source)),
                           );
                         }
-                        return ListView.builder(
-                          itemCount: hits.length,
-                          itemBuilder: (context, i) {
-                            final hit = hits[i];
-                            return ListTile(
-                              title: Text(hit.text),
-                              subtitle: Text(
-                                '${hit.source.stamp} · ${hit.source.project}',
+                        return ListView(
+                          children: [
+                            if (submitted.isNotEmpty)
+                              EvidencePanel(book, query: submitted, work: work),
+                            if (hits.isEmpty)
+                              Text(
+                                RegExp('为什么|原因').hasMatch(query)
+                                    ? '没有记录明确写出原因。'
+                                    : '项目笔记未命中。',
                               ),
-                              trailing: const Icon(Icons.open_in_new),
-                              onTap: () =>
-                                  editMoment(context, book, hit.source),
-                            );
-                          },
+                            for (final hit in hits)
+                              ListTile(
+                                title: Text(hit.text),
+                                subtitle: Text(
+                                  '${hit.source.stamp} · ${hit.source.project}',
+                                ),
+                                trailing: const Icon(Icons.open_in_new),
+                                onTap: () =>
+                                    editMoment(context, book, hit.source),
+                              ),
+                          ],
                         );
                       },
                     ),

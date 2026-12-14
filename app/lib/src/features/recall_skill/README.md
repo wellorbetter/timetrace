@@ -21,3 +21,7 @@
 ## 测试
 
 在 Flutter 项目目录运行 `flutter test --no-pub test/features/recall_skill_test.dart`。仅用合成样本，实际设备和外部运行时另验。
+
+## 跨来源查找
+
+人物线索、当前待办与工作范围见[记忆查询](../memory_finder/README.md)。

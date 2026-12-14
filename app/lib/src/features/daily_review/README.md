@@ -15,3 +15,7 @@
 - 能只读查看当天依据并主动保留候选，缺少应用数据仍可回顾手写内容。
 
 在 Flutter 项目目录执行 `flutter test --no-pub test/features/daily_review_test.dart`。桌面交互和目标环境检查另行记录。
+
+## 跨来源查找
+
+人物线索、当前待办与工作范围见[记忆查询](../memory_finder/README.md)。
