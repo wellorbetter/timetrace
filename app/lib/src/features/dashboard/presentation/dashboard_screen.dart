@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../browsing/presentation/recap_button.dart';
 import '../../memory/recall.dart';
+import '../../memory/moment_editor.dart';
 import '../../memory/resume_strip.dart';
 import 'widgets/component_workspace.dart';
 import 'dashboard_viewport_budget.dart';
@@ -75,7 +76,7 @@ class DashboardScreen extends ConsumerWidget {
           context,
           constraints.maxWidth - 2 * MaterialTokens.spaceMd,
           editing: ref.watch(workspaceEditProvider),
-          trailingCount: 3,
+          trailingCount: 4,
         );
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -93,6 +94,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 child: WorkspaceEditActions(
                   trailingActions: [
+                    const QuickNoteButton(),
                     const RecallButton(),
                     const RecapButton(),
                     MaterialIconAction(

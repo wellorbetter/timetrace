@@ -27,6 +27,15 @@ class Moment {
     this.excluded = false,
     this.decision = false,
   });
+  // A manually written note has one instant and no attributed app or usage.
+  Moment.quick(
+    DateTime at, {
+    String project = '',
+    String note = '',
+    bool decision = false,
+  }) : this(at, at, '', project, note, decision: decision);
+  bool get isNote => start.isAtSameMomentAs(end);
+
   final DateTime start, end;
   final String app, project, note;
   final bool excluded, decision;
@@ -95,8 +104,11 @@ class ProjectBook extends ChangeNotifier {
   final moments = <String, Moment>{};
   final aliases = <({String app, String alias, String project})>{};
   Iterable<Moment> get visible => moments.values.where((m) => !m.excluded);
-  Iterable<Moment> between(DateTime start, DateTime end) =>
-      visible.where((m) => m.start.isBefore(end) && m.end.isAfter(start));
+  Iterable<Moment> between(DateTime start, DateTime end) => visible.where(
+    (m) =>
+        m.start.isBefore(end) &&
+        (m.isNote ? !m.start.isBefore(start) : m.end.isAfter(start)),
+  );
 
   String? match(String app, String title) {
     final hits = aliases

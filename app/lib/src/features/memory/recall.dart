@@ -51,7 +51,17 @@ class _RecallState extends ConsumerState<RecallDialog> {
                 builder: (context, _) {
                   final rows = book.search(query);
                   if (rows.isEmpty) {
-                    return const Center(child: Text('没有匹配的记录。可在时间线展开活动，补充一句。'));
+                    return Center(
+                      child: query.trim().isNotEmpty
+                          ? const Text('没有匹配的项目或记录。')
+                          : const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('记下今天的决定，下次回来接着做。'),
+                                QuickNoteButton(),
+                              ],
+                            ),
+                    );
                   }
                   return ListView.builder(
                     itemCount: rows.length,
@@ -70,9 +80,12 @@ class _RecallState extends ConsumerState<RecallDialog> {
                                 m.project.isEmpty ? '未归类' : m.project,
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
-                              Text(
-                                '活动记录 · ${m.stamp} – ${m.end.toLocal().toString().substring(11, 19)} · ${m.app}',
-                              ),
+                              if (m.isNote)
+                                Text('随手记 · ${m.stamp}')
+                              else
+                                Text(
+                                  '活动记录 · ${m.stamp} – ${m.end.toLocal().toString().substring(11, 19)} · ${m.app}',
+                                ),
                               if (m.note.isNotEmpty)
                                 SelectableText('本人补充　${m.note}'),
                               if (m.decision)

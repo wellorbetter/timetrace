@@ -9,17 +9,24 @@ class EventDiary {
           book
               .between(from, to)
               .where(
-                (m) => !book.moments.values.any(
-                  (blocked) =>
-                      blocked.excluded &&
-                      blocked.start.isBefore(m.end) &&
-                      blocked.end.isAfter(m.start),
-                ),
+                (m) =>
+                    m.isNote ||
+                    !book.moments.values.any(
+                      (blocked) =>
+                          !blocked.isNote &&
+                          blocked.excluded &&
+                          blocked.start.isBefore(m.end) &&
+                          blocked.end.isAfter(m.start),
+                    ),
               )
               .toList()
             ..sort((a, b) => a.start.compareTo(b.start)),
       hasExclusions = book.moments.values.any(
-        (m) => m.excluded && m.start.isBefore(to) && m.end.isAfter(from),
+        (m) =>
+            !m.isNote &&
+            m.excluded &&
+            m.start.isBefore(to) &&
+            m.end.isAfter(from),
       );
   final DateTime from, to;
   final List<Moment> rows;
@@ -30,13 +37,16 @@ class EventDiary {
     for (final project in rows.map((m) => m.project).toSet()) ...[
       '### ${project.isEmpty ? "未归类" : project}',
       for (final m in rows.where((m) => m.project == project))
-        '- ${m.stamp} · ${m.app}${m.note.isEmpty ? "" : "  \n  本人补充　${m.note}"}',
+        if (m.isNote)
+          '- ${m.stamp} · 随手记　${m.note}'
+        else
+          '- ${m.stamp} · ${m.app}${m.note.isEmpty ? "" : "  \n  本人补充　${m.note}"}',
     ],
   ].join('\n\n');
 
   // Summary buckets cannot subtract hidden events. Never send those buckets.
   String forAi(String facts) => hasExclusions
-      ? '只整理以下获准时段的活动秒数。${rows.map((m) => (m.end.isAfter(to) ? to : m.end).difference(m.start.isBefore(from) ? from : m.start).inSeconds).join("、")}'
+      ? '只整理以下获准时段的活动秒数。${rows.where((m) => !m.isNote).map((m) => (m.end.isAfter(to) ? to : m.end).difference(m.start.isBefore(from) ? from : m.start).inSeconds).join("、")}'
       : facts;
 }
 
