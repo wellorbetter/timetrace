@@ -45,6 +45,22 @@ void main() {
       final key = s.pairing!;
       expect((await call(key, 'complete')).$1, 403);
       expect((await call(key, 'other')).$1, 403);
+      b.setWorkProject('Album', true);
+      Future<Map<String, dynamic>> readShared() async {
+        final request = await client.getUrl(
+          Uri.parse('http://127.0.0.1:$port/follow/${s.id}'),
+        );
+        request.headers.set('x-follow-key', key);
+        final response = await request.close();
+        expect(response.statusCode, 200);
+        return jsonDecode(await response.transform(utf8.decoder).join());
+      }
+
+      expect(await readShared(), {'id': s.id, 'status': 'waiting'});
+      expect((await call(key, 'snooze')).$1, HttpStatus.conflict);
+      expect(s.later, isNull);
+      b.setWorkMode(true);
+      expect((await readShared())['summary'], 'Preview');
       final result = await call(key, 'snooze');
       expect(result.$1, 200);
       expect(jsonDecode(result.$2)['status'], 'waiting');

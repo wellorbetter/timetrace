@@ -56,13 +56,19 @@ class LocalShare {
     final now = DateTime.now();
     if (step == null ||
         request.headers['origin'] != null ||
-        !book.mayPrompt(step) ||
         step.pairing == null ||
         request.headers['x-follow-key']?.join(',') != step.pairing ||
         book.moments[step.source]?.excluded != false ||
         step.status == FollowStatus.cancelled ||
         !step.until.isAfter(now)) {
       response.statusCode = 403;
+    } else if (!book.mayPrompt(step)) {
+      // A 403 disconnects the paired client. Pausing must keep the lease.
+      if (request.method == 'GET') {
+        response.write(jsonEncode({'id': step.id, 'status': 'waiting'}));
+      } else {
+        response.statusCode = HttpStatus.conflict;
+      }
     } else if (request.method == 'POST' &&
         !applyConfirmedAction(step, request.headers['x-confirm']?.join(','), now)) {
       response.statusCode = 403;
