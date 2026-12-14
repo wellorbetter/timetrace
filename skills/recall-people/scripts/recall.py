@@ -1,0 +1,81 @@
+"""One authorized read per invocation. Accept a JSON object on stdin."""
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+
+def query(db, request):
+    if not isinstance(request, dict):
+        raise ValueError()
+    operation = request.get("op")
+    term = request.get("query", "")
+    if not isinstance(term, str) or len(term) > 160:
+        raise ValueError()
+    term = term.strip()
+    if operation == "context":
+        return db.execute("SELECT profile,goals FROM settings WHERE enabled=1")
+    if operation == "resolve_person" and term:
+        return db.execute(
+            "SELECT id,name,alias,relation FROM recall_people "
+            "WHERE name=? OR alias=? ORDER BY id LIMIT 20", (term, term)
+        )
+    person = request.get("person")
+    if type(person) is not int or person <= 0:
+        raise ValueError()
+    if operation == "profile":
+        return db.execute("SELECT * FROM recall_people WHERE id=?", (person,))
+    if operation == "get_evidence":
+        event = request.get("event")
+        if type(event) is not int:
+            raise ValueError()
+        return db.execute(
+            "SELECT id,person,at,app,substr(raw,1,4000) AS raw,"
+            "length(raw)>4000 AS truncated,historical FROM recall_events "
+            "WHERE person=? AND id=?", (person, event)
+        )
+    if operation not in ("find_events", "list_commitments"):
+        raise ValueError()
+    after, before = request.get("after", 0), request.get("before", 2**63 - 1)
+    if type(after) is not int or type(before) is not int or after >= before:
+        raise ValueError()
+    sql = ("SELECT id,person,at,app,summary,task,done,historical "
+           "FROM recall_events WHERE person=? AND at>=? AND at<?")
+    params = [person, after, before]
+    if operation == "list_commitments":
+        sql += " AND task=1 AND done=0 AND historical=0"
+    elif request.get("history") is not True:
+        sql += " AND historical=0"
+    if len(term) >= 3:
+        sql += " AND id IN (SELECT rowid FROM words WHERE words MATCH ?)"
+        params.append('"' + term.replace('"', '""') + '"')
+    elif term:
+        sql += " AND (instr(summary,?) OR instr(raw,?))"
+        params.extend((term, term))
+    return db.execute(sql + " ORDER BY at DESC,id DESC LIMIT 20", params)
+
+
+def main():
+    root = os.environ.get("LOCALAPPDATA")
+    if not root:
+        return {"error": "unavailable"}
+    path = Path(root) / "TimeTrace" / "people.sqlite"
+    try:
+        request = json.load(sys.stdin)
+        db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        try:
+            if not db.execute("SELECT 1 FROM settings WHERE enabled=1").fetchone():
+                return {"error": "disabled"}
+            return {"rows": [dict(row) for row in query(db, request)]}
+        finally:
+            db.close()
+    except (ValueError, OverflowError):
+        return {"error": "invalid_request"}
+    except (OSError, sqlite3.Error):
+        return {"error": "unavailable"}
+
+
+if __name__ == "__main__":
+    print(json.dumps(main(), ensure_ascii=True))

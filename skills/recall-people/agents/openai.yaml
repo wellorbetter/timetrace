@@ -1,0 +1,4 @@
+interface:
+  display_name: "TimeTrace 人物回忆"
+  short_description: "按人物和时间查询本机已确认的关系、承诺及其原始证据"
+  default_prompt: "使用 $recall-people 帮我核对某个人的最新约定和相关证据。"
