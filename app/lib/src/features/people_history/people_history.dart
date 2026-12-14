@@ -6,6 +6,7 @@ import '../people_vault/people_vault.dart';
 import '../local_jev/local_jev.dart';
 import '../memory_import/memory_import.dart';
 import '../work_mode/work_mode.dart';
+import '../memory_inbox/memory_inbox.dart';
 import '../screen_sources/screen_sources.dart';
 
 Future<void> openPeople(BuildContext context, {bool initialize = false}) async {
@@ -36,6 +37,7 @@ class PeopleHistory extends StatefulWidget {
 class _PeopleHistoryState extends State<PeopleHistory> {
   PeopleVault get v => widget.vault;
   final pending = <Candidate>[];
+  late final inbox = MemoryInbox(v);
   final judge = LocalJev();
   ScreenSession? session;
   Timer? timer;
@@ -170,7 +172,8 @@ class _PeopleHistoryState extends State<PeopleHistory> {
     }
     int? id = c.source.app == '手记' ? chosen : null;
     int? replaces;
-    bool task = c.action == Suggestion.remind;
+    var owner = c.owner;
+    DateTime? due = c.due;
     bool forWork = work;
     var summary = c.summary;
     final save = await showDialog<bool>(
@@ -225,12 +228,16 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                         replaces = null;
                       }),
                     ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('标成未完成承诺'),
-                      value: task,
-                      onChanged: (value) => refresh(() => task = value!),
+                    ActionFields(
+                      owner,
+                      due,
+                      (value, when) => refresh(() {
+                        owner = value;
+                        due = when;
+                      }),
                     ),
+                    if (c.action == Suggestion.update)
+                      const Text('如需更新旧约定，请选择下方要替代的记录。'),
                     if (previous.isNotEmpty)
                       DropdownButton<int>(
                         isExpanded: true,
@@ -256,7 +263,7 @@ class _PeopleHistoryState extends State<PeopleHistory> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
+                child: Text(pending.contains(c) ? '取消' : '稍后核对'),
               ),
               FilledButton(
                 onPressed: id == null || summary.isEmpty
@@ -274,7 +281,8 @@ class _PeopleHistoryState extends State<PeopleHistory> {
       id!,
       c.source,
       summary,
-      task: task,
+      owner: owner,
+      due: due,
       replaces: replaces,
       work: forWork,
     )) {
@@ -295,6 +303,7 @@ class _PeopleHistoryState extends State<PeopleHistory> {
       message('已收到这条记录');
       return;
     }
+    inbox.keep(item, work);
     final candidate = await judge.judge(item, model: model);
     if (!mounted) return;
     // An intentional share always gets a review, even if classified as noise.
@@ -305,7 +314,7 @@ class _PeopleHistoryState extends State<PeopleHistory> {
           String.fromCharCodes(item.text.runes.take(96)),
           Suggestion.record,
         );
-    setState(() => pending.add(c));
+    setState(() {});
     await review(c);
   }
 
@@ -373,6 +382,9 @@ class _PeopleHistoryState extends State<PeopleHistory> {
     final people = v.people();
     final p = people.where((p) => p['id'] == chosen).firstOrNull;
     final me = v.settings;
+    final saved = inbox.saved(work);
+    final imports = inbox.imported(work);
+    final permissions = v.permissions;
     final rows = p == null
         ? []
         : v.timeline(chosen!, query: filter, pending: openOnly, work: work);
@@ -453,9 +465,83 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                 value: me['enabled'] == 1,
                 onChanged: (on) => setState(() => v.allowQueries(on)),
               ),
+              if (me['enabled'] == 1)
+                ExpansionTile(
+                  title: const Text('助手的本机工具与生活提醒'),
+                  children: [
+                    SwitchListTile(
+                      title: const Text('允许本机模型规划查询'),
+                      subtitle: const Text(
+                        '将本次问题和受限的工具说明交给本机 Ollama，不传人物库或原文。',
+                      ),
+                      value: permissions['local_planning'] == 1,
+                      onChanged: (on) => setState(() => v.allowPlanning(on)),
+                    ),
+                    SwitchListTile(
+                      title: const Text('允许生活待办提醒'),
+                      subtitle: const Text('只提示已确认的本人事项。工作提醒仍受工作模式控制。'),
+                      value: permissions['personal_nudges'] == 1,
+                      onChanged: (on) =>
+                          setState(() => v.allowPersonalNudges(on)),
+                    ),
+                  ],
+                ),
+              if (saved.isNotEmpty || imports.isNotEmpty) ...[
+                Text(
+                  '${work ? "工作" : "生活"}收件箱 · 稍后核对',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                for (final row in saved)
+                  ListTile(
+                    title: Text(
+                      row['raw'],
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: const Text('已在本机暂存，未加入人物簿'),
+                    onTap: () async {
+                      final item = MemoryInbox.source(row);
+                      final suggestion = await judge.judge(item, model: model);
+                      if (mounted) {
+                        await review(suggestion ?? LocalJev.offline(item));
+                      }
+                    },
+                    trailing: IconButton(
+                      tooltip: '丢弃暂存',
+                      icon: const Icon(Icons.close),
+                      onPressed: () =>
+                          setState(() => inbox.discard(row['source'])),
+                    ),
+                  ),
+                for (final row in imports)
+                  ListTile(
+                    title: Text(
+                      row['summary'],
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text('${row["name"]} · 核对是否需要跟进'),
+                    onTap: () async {
+                      await reviewAction(
+                        context,
+                        v,
+                        row,
+                        judge,
+                        model: model,
+                        imported: true,
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    trailing: IconButton(
+                      tooltip: '跳过建议，保留原文',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() => inbox.dismiss(row['id'])),
+                    ),
+                  ),
+              ],
               if (pending.isNotEmpty) ...[
                 Text(
-                  '待核对 · ${pending.length}　离开后清空',
+                  '屏幕候选 · ${pending.length}　离开后清空',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 for (final c in pending)
@@ -594,6 +680,26 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                     children: [
                       if (e['replaces'] != null) Text('替代事件 #${e["replaces"]}'),
                       SelectableText(e['raw']),
+                      if (e['owner'] == 'cancelled') const Text('已取消'),
+                      if (e['owner'] == 'other') const Text('等待对方'),
+                      if (e['due'] != null)
+                        Text(
+                          '约定 ${DateTime.fromMillisecondsSinceEpoch(e["due"])}',
+                        ),
+                      if (e['historical'] == 0)
+                        TextButton(
+                          onPressed: () async {
+                            await reviewAction(
+                              context,
+                              v,
+                              e,
+                              judge,
+                              model: false,
+                            );
+                            if (mounted) setState(() {});
+                          },
+                          child: const Text('更正承诺'),
+                        ),
                       TextButton(
                         onPressed: () =>
                             setState(() => v.setWork(e['id'], !work)),

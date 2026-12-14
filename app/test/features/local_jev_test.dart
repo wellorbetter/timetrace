@@ -7,19 +7,23 @@ import 'package:timetrace_app/src/features/local_jev/local_jev.dart';
 void main() {
   SourceText s(String text) =>
       SourceText('mock', 'Demo', DateTime.utc(2031), text);
-  test('默认离线，空白和重复不触发，明确规则优先', () async {
+  test('默认离线，空白和重复不触发，明确承诺无需服务', () async {
     final j = LocalJev();
     expect(await j.judge(s(' ')), isNull);
-    expect((await j.judge(s('记得 带票'), model: true))!.action, Suggestion.remind);
-    expect(await j.judge(s(' 记得  带票 '), model: true), isNull);
-    expect((await j.judge(s('改到周日'), model: true))!.action, Suggestion.update);
+    expect((await j.judge(s('记得 带票')))!.action, Suggestion.remind);
+    expect(await j.judge(s(' 记得  带票 ')), isNull);
+    expect((await j.judge(s('改到周日')))!.action, Suggestion.update);
     expect((await j.judge(s('新草案')))!.action, Suggestion.record);
     expect(j.calls, 0);
   });
   test('本机模拟模型限制输入和调用数，失败留待核对', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
-    final j = LocalJev(port: server.port, budget: 3);
+    final j = LocalJev(
+      port: server.port,
+      budget: 3,
+      readAsset: (path) => File(path).readAsString(),
+    );
     final prompts = <String>[];
     server.listen((req) async {
       expect(req.uri.path, '/api/chat');

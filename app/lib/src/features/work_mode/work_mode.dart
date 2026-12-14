@@ -75,7 +75,7 @@ class WorkReview extends StatelessWidget {
           children: [
             const Text('按记录日期整理最近七天，同时保留更早未完成的工作承诺。'),
             if (rows.isEmpty) const Text('暂无工作记录'),
-            for (final group in ['仍需跟进', '已完成', '进展记录']) ...[
+            for (final group in ['仍需跟进', '等待对方', '已完成', '已取消', '进展记录']) ...[
               if (rows.any((r) => r['section'] == group))
                 Padding(
                   padding: const EdgeInsets.only(top: 16),

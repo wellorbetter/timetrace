@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:sqlite3/sqlite3.dart';
 
+enum Responsibility { none, self, other, cancelled }
+
 class SourceText {
   const SourceText(this.key, this.app, this.at, this.text);
   final String key, app, text;
@@ -46,6 +48,26 @@ class PeopleVault {
       CREATE VIEW IF NOT EXISTS scoped_events AS SELECT e.*,
         EXISTS(SELECT 1 FROM work_events w WHERE w.event=e.id) AS work FROM events e;
       CREATE VIEW IF NOT EXISTS recall_scoped AS SELECT * FROM scoped_events WHERE (SELECT enabled FROM settings)=1;
+      CREATE TABLE IF NOT EXISTS action_details(
+        event INTEGER PRIMARY KEY REFERENCES events ON DELETE CASCADE,
+        owner TEXT NOT NULL, due INTEGER
+      );
+      CREATE TABLE IF NOT EXISTS agent_permissions(
+        id INTEGER PRIMARY KEY CHECK(id=1), local_planning INTEGER NOT NULL DEFAULT 0,
+        personal_nudges INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT OR IGNORE INTO agent_permissions(id) VALUES(1);
+      CREATE TABLE IF NOT EXISTS saved_inbox(
+        source TEXT PRIMARY KEY, app TEXT NOT NULL, at INTEGER NOT NULL,
+        raw TEXT NOT NULL, work INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS review_queue(
+        event INTEGER PRIMARY KEY REFERENCES events ON DELETE CASCADE
+      );
+      CREATE VIEW IF NOT EXISTS recall_agenda AS
+        SELECT e.*,p.name,COALESCE(d.owner,CASE WHEN e.task=1 THEN 'self' ELSE 'none' END) AS owner,d.due
+        FROM recall_scoped e JOIN recall_people p ON p.id=e.person
+        LEFT JOIN action_details d ON d.event=e.id;
       CREATE INDEX IF NOT EXISTS timeline ON events(person,at DESC);
       CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(summary,raw,tokenize='trigram');
       CREATE TRIGGER IF NOT EXISTS index_event AFTER INSERT ON events BEGIN
@@ -100,10 +122,14 @@ class PeopleVault {
     bool task = false,
     bool work = false,
     int? replaces,
+    Responsibility? owner,
+    DateTime? due,
   }) {
     if (source.text.trim().isEmpty || summary.trim().isEmpty) {
       throw ArgumentError('Text required');
     }
+    final responsible =
+        owner ?? (task ? Responsibility.self : Responsibility.none);
     db.execute('SAVEPOINT save_event');
     try {
       db.execute(
@@ -116,29 +142,61 @@ class PeopleVault {
           source.at.millisecondsSinceEpoch,
           source.text,
           summary.trim(),
-          task,
+          responsible == Responsibility.self,
         ],
       );
       final inserted = db.updatedRows > 0;
-      if (inserted && work) setWork(db.lastInsertRowId, true);
+      final event = db.lastInsertRowId;
+      if (inserted && work) setWork(event, true);
       if (inserted && replaces != null) {
         db.execute(
           '''UPDATE events SET historical=1 WHERE id=? AND person=? AND historical=0 AND id<>?
              AND id IN (SELECT id FROM scoped_events WHERE work=?)''',
-          [replaces, person, db.lastInsertRowId, work],
+          [replaces, person, event, work],
         );
         if (db.updatedRows != 1) {
           throw StateError('Select a current event for this person');
         }
         db.execute('INSERT INTO revisions(updated,prior) VALUES(?,?)', [
-          db.lastInsertRowId,
+          event,
           replaces,
         ]);
+      }
+      if (inserted) {
+        if (owner != null || due != null) setAction(event, responsible, due);
+        db.execute('DELETE FROM saved_inbox WHERE source=?', [source.key]);
       }
       db.execute('RELEASE save_event');
       return inserted;
     } catch (_) {
       db.execute('ROLLBACK TO save_event; RELEASE save_event');
+      rethrow;
+    }
+  }
+
+  Row get permissions => db.select('SELECT * FROM agent_permissions').single;
+  void allowPlanning(bool on) =>
+      db.execute('UPDATE agent_permissions SET local_planning=?', [on]);
+  void allowPersonalNudges(bool on) =>
+      db.execute('UPDATE agent_permissions SET personal_nudges=?', [on]);
+
+  void setAction(int event, Responsibility owner, DateTime? due) {
+    db.execute('SAVEPOINT change_action');
+    try {
+      db.execute(
+        'UPDATE events SET task=?,done=0 WHERE id=? AND historical=0',
+        [owner == Responsibility.self, event],
+      );
+      if (db.updatedRows != 1) throw StateError('Select a current record');
+      db.execute('INSERT OR REPLACE INTO action_details VALUES(?,?,?)', [
+        event,
+        owner.name,
+        owner == Responsibility.self ? due?.millisecondsSinceEpoch : null,
+      ]);
+      db.execute('DELETE FROM review_queue WHERE event=?', [event]);
+      db.execute('RELEASE change_action');
+    } catch (_) {
+      db.execute('ROLLBACK TO change_action; RELEASE change_action');
       rethrow;
     }
   }
@@ -154,11 +212,11 @@ class PeopleVault {
     final day = now.toLocal();
     final start = DateTime(day.year, day.month, day.day - 6);
     return db.select(
-      """SELECT e.*,p.name,CASE WHEN task=0 THEN '进展记录'
+      """SELECT e.*,p.name,d.due,CASE WHEN d.owner='cancelled' THEN '已取消' WHEN d.owner='other' THEN '等待对方' WHEN task=0 THEN '进展记录'
       WHEN done=1 THEN '已完成' ELSE '仍需跟进' END AS section
-      FROM scoped_events e JOIN people p ON p.id=e.person
+      FROM scoped_events e JOIN people p ON p.id=e.person LEFT JOIN action_details d ON d.event=e.id
       WHERE work=1 AND historical=0 AND ((at>=? AND at<=?) OR (task=1 AND done=0))
-      ORDER BY at DESC,e.id DESC""",
+      ORDER BY d.due IS NULL,d.due,at DESC,e.id DESC""",
       [start.millisecondsSinceEpoch, now.millisecondsSinceEpoch],
     );
   }
@@ -173,7 +231,7 @@ class PeopleVault {
     final term = query.trim();
     final long = term.runes.length >= 3;
     return db.select(
-      """SELECT e.*, revisions.prior AS replaces FROM scoped_events e
+      """SELECT e.*, revisions.prior AS replaces,d.owner,d.due FROM scoped_events e LEFT JOIN action_details d ON d.event=e.id
       LEFT JOIN revisions ON revisions.updated=e.id WHERE person=?
       ${work == null ? '' : 'AND work=?'}
       ${pending ? 'AND task=1 AND done=0' : ''}

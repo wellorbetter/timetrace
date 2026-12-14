@@ -1,4 +1,5 @@
 import '../people_vault/people_vault.dart';
+import '../local_jev/local_jev.dart';
 
 class ImportBook {
   ImportBook(this.vault) {
@@ -32,10 +33,18 @@ class ImportBook {
           item.text.replaceAll(RegExp(r'\s+'), ' ').runes.take(96),
         );
         vault.save(target, item, summary, work: work);
+        final event = db.select('SELECT id FROM events WHERE source=?', [
+          item.key,
+        ]).single['id'];
         db.execute('INSERT INTO imports(event,batch) VALUES(?,?)', [
-          db.lastInsertRowId,
+          event,
           stamp,
         ]);
+        final proposal = LocalJev.offline(item);
+        if (proposal.action != Suggestion.record ||
+            proposal.owner == Responsibility.other) {
+          db.execute('INSERT INTO review_queue(event) VALUES(?)', [event]);
+        }
         count++;
       }
       db.execute('COMMIT');

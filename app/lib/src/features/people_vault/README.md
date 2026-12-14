@@ -13,3 +13,7 @@
 ## 测试
 
 在 Flutter 项目目录运行 `flutter test --no-pub test/features/people_vault_test.dart`。仅用合成样本，实际设备和外部运行时另验。
+
+## 承诺核对
+
+手选材料支持暂存。批量导入的跟进建议、责任方和时间需单独核对，见[记忆收件箱](../memory_inbox/README.md)。

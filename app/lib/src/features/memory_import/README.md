@@ -28,3 +28,7 @@
 ## 测试
 
 在 app 目录运行 `flutter test --no-pub test/features/memory_import_test.dart`。只使用程序生成的合成样本，真实应用版本与地区格式另验。
+
+## 承诺核对
+
+手选材料支持暂存。批量导入的跟进建议、责任方和时间需单独核对，见[记忆收件箱](../memory_inbox/README.md)。
