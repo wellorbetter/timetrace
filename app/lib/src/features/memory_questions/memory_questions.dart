@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../memory/moment_editor.dart';
+import '../preferences/preferences.dart';
 import '../memory/project_book.dart';
 
 typedef Citation = ({Moment source, String text});
@@ -87,6 +88,14 @@ class AskButton extends StatelessWidget {
                       builder: (context, _) {
                         if (query.trim().isEmpty)
                           return const Text('可以问今天、昨天、上周、本周或最近的决定、原因和下一步。');
+                        if (RegExp('偏好|常用项目').hasMatch(query)) {
+                          final answers = preferenceAnswers(book, query);
+                          if (answers.isEmpty) return const Text('没有已确认的相关偏好。');
+                          return ListView(children: [
+                            for (final answer in answers) ListTile(title:Text(answer)),
+                            PreferencesButton(book),
+                          ]);
+                        }
                         final hits = askBook(book, query, DateTime.now());
                         if (hits.isEmpty)
                           return Text(

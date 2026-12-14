@@ -78,6 +78,7 @@ class ProjectBook extends ChangeNotifier {
       final step = FollowUp.fromJson(row);
       steps[step.source] = step;
     }
+    preferences.addAll(Map<String, String>.from(data['preferences'] ?? {}));
     reviewed.addAll(Map<String, bool>.from(data['reviewed'] ?? {}));
     latest.addAll(Map<String, String>.from(data['latest'] ?? {}));
     repeated.addAll(List<String>.from(data['repeated'] ?? []));
@@ -140,6 +141,7 @@ class ProjectBook extends ChangeNotifier {
   final dirty = <String>{};
   final latest = <String, String>{};
   final repeated = <String>{};
+  final preferences = <String, String>{};
   final reviewed = <String, bool>{};
   Timer? _idle;
 
@@ -228,6 +230,7 @@ class ProjectBook extends ChangeNotifier {
       next.writeAsStringSync(
         jsonEncode({
           'steps': steps.values.toList(),
+          'preferences': preferences,
           'reviewed': reviewed,
           'latest': latest,
           'repeated': repeated.toList(),

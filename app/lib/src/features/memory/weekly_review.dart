@@ -26,7 +26,12 @@ class ProjectWeek {
         group.next.add(step);
       }
     }
-    return groups.values.toList();
+    bool preferred(ProjectWeek g) =>
+        book.repeated.contains(g.name) && book.reviewed[g.name] == true;
+    return [
+      ...groups.values.where(preferred),
+      ...groups.values.where((g) => !preferred(g)),
+    ];
   }
 }
 
