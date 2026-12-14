@@ -170,7 +170,7 @@ class _RecallState extends ConsumerState<RecallDialog> {
                                         builder: (c) => AlertDialog(
                                           title: const Text('删除这条记忆？'),
                                           content: const Text(
-                                            '删除项目标注与本人补充，停止相关跟进。活动统计、历史草稿和已保存的日记保留。',
+                                            '删除项目标注与本人补充，停止相关跟进。活动统计和正式日记保留。可在记忆页的管理中另行清理相关候选。',
                                           ),
                                           actions: [
                                             TextButton(

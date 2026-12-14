@@ -100,6 +100,21 @@ class FileDiaryCandidateRepository implements DiaryCandidateRepository {
     return operation;
   }
 
+  Future<void> erase(Set<String> ids) {
+    final operation = _tail.then((_) async {
+      final root = directory();
+      if (!await root.exists()) return;
+      await for (final file in root.list(followLinks: false)) {
+        final match = _filename.firstMatch(file.uri.pathSegments.last);
+        if (file is File && match != null && ids.contains(match.group(1))) {
+          await file.delete();
+        }
+      }
+    });
+    _tail = operation.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return operation;
+  }
+
   Future<void> _put(DiaryCandidate candidate) async {
     if (!DiaryCandidate.validId(candidate.id) || candidate.revision < 0) {
       throw const FormatException('Invalid candidate identity');

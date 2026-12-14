@@ -11,6 +11,7 @@ import '../memory/project_book.dart';
 import '../memory/recall.dart';
 import '../quick_note/quick_note.dart';
 import '../first_visit/first_visit.dart';
+import '../privacy_cleanup/privacy_cleanup.dart';
 import '../review_flow/review_flow.dart';
 import '../daily_review/daily_review.dart';
 import '../device_transfer/device_transfer.dart';
@@ -149,7 +150,7 @@ class MemoryHistory extends ConsumerWidget {
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (_) => SimpleDialog(title: const Text('管理记忆'), children: [
-                        PreferencesButton(book), TransferButton(book),
+                        PreferencesButton(book), TransferButton(book), CleanupButton(book),
                       ]),
                     ),
                     icon: const Icon(Icons.tune),
