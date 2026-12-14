@@ -11,6 +11,7 @@ import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
 import '../memory/recall.dart';
 import '../daily_review/daily_review.dart';
+import '../project_recognition/project_recognition.dart';
 import '../memory_questions/memory_questions.dart';
 
 enum HistoryLayer { apps, memory }
@@ -90,6 +91,7 @@ class MemoryHistory extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 12),
+              ProjectSuggestions(book),
               MemoryDays(book, selection, ref.read(browsingClockProvider)()),
             ],
           ),
