@@ -23,6 +23,7 @@ import '../../dashboard/presentation/widgets/app_color.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
 import '../providers/feed_preferences_provider.dart';
 import '../domain/activity_run.dart';
+import '../../memory/moment_editor.dart';
 
 /// Finite seek ceiling; null rejects invalid geometry before scheduling work.
 /// log2(span / .5) is computed without doubling a potentially maximal double.
@@ -1501,6 +1502,9 @@ class _ActivityEvidenceState extends State<_ActivityEvidence> {
                           ),
                   ),
                 ),
+                if (change.fragment.state == AccountingStateDto.active &&
+                    change.fragment.appDisplayName != null)
+                  NoteAction(change),
                 if (change.intervals.length > 1)
                   Align(
                     alignment: Alignment.centerLeft,
