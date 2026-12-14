@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../memory/moment_editor.dart';
+import '../context_search/context_search.dart';
 import '../memory/event_diary.dart';
 import '../preferences/preferences.dart';
 import '../memory/project_book.dart';
@@ -8,8 +9,8 @@ import '../memory/follow_up.dart';
 
 typedef Citation = ({Moment source, String text});
 
-List<Citation> askBook(ProjectBook book, String query, DateTime now) {
-  final q = query.trim().toLowerCase();
+List<Citation> askBook(ProjectBook book, String query, DateTime now,{bool broad=false}) {
+  final q = normalizeConcepts(query.trim());
   if (q.isEmpty) return [];
   final day = DateTime(now.year, now.month, now.day);
   DateTime offset(int n) => DateTime(day.year, day.month, day.day + n);
@@ -36,15 +37,18 @@ List<Citation> askBook(ProjectBook book, String query, DateTime now) {
   );
   final hits = <Citation>[];
   final records = EventDiary(book, start ?? DateTime(1), end ?? offset(1));
+  final named = broad ? book.visible.map((m)=>m.project).where((p)=>p.isNotEmpty && q.contains(normalizeConcepts(p))).toSet().toList() : <String>[];
+  named.sort((a,b)=>b.length.compareTo(a.length));
   for (final m in records.rows.reversed) {
-    if (term.isNotEmpty &&
+    if (!broad && term.isNotEmpty &&
         ![
           m.project,
           m.note,
           m.app,
-        ].any((s) => s.toLowerCase().replaceAll(' ', '').contains(term))) {
+        ].any((s) => normalizeConcepts(s).replaceAll(' ', '').contains(term))) {
       continue;
     }
+    if (named.isNotEmpty && m.project != named.first) continue;
     if (decision && !m.decision) continue;
     final step = book.steps[m.id];
     if (steps && (step == null || step.status != FollowStatus.active || !step.until.isAfter(now))) continue;
@@ -66,6 +70,10 @@ class AskButton extends StatelessWidget {
     label: const Text('问记忆'),
     onPressed: () {
       String query = '';
+      var scope = RecallScope();
+      List<Moment>? ranked;
+      bool busy = false;
+      int turn = 0;
       showDialog<void>(
         context: context,
         builder: (context) => StatefulBuilder(
@@ -79,11 +87,31 @@ class AskButton extends StatelessWidget {
                 children: [
                   TextField(
                     autofocus: true,
-                    onChanged: (q) => update(() => query = q),
+                    key: ValueKey(turn),
+                    onChanged: (q) => update(() {query = q;ranked = null;}),
+                    onSubmitted: (q) => update(() {scope.resolve(book,q,remember:true);}),
                     decoration: const InputDecoration(
                       hintText: '上周相册项目做了什么决定？',
                     ),
                   ),
+                  Wrap(children:[
+                    TextButton(onPressed:()=>update((){turn++;query='';ranked=null;scope=RecallScope();}),child:const Text('清空上下文')),
+                    TextButton(onPressed:busy||query.trim().isEmpty?null:()async{
+                      final text=query;
+                      final pool=askBook(book,scope.resolve(book,query),DateTime.now(),broad:true).take(40).toList();
+                      if(pool.isEmpty){update(()=>ranked=[]);return;}
+                      update(()=>busy=true);
+                      try{
+                        final indices=await previewSearch(context,[query,...pool.map((h)=>h.text)]);
+                        if(indices!=null&&context.mounted&&text==query){
+                          ranked=[for(final i in indices)pool[i].source];
+                        }
+                      }on Exception{
+                        if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('本机向量服务暂不可用，保留关键词结果。')));
+                      }finally{if(context.mounted)update(()=>busy=false);}
+                    },child:Text(busy?'检索中…':'语义匹配')),
+                  ]),
+                  Text('回车记住范围 · ${scope.period} ${scope.project}${ranked==null?"":" · 语义相关"}'),
                   const SizedBox(height: 10),
                   Expanded(
                     child: ListenableBuilder(
@@ -103,7 +131,11 @@ class AskButton extends StatelessWidget {
                             ],
                           );
                         }
-                        final hits = askBook(book, query, DateTime.now());
+                        final hits = askBook(book, scope.resolve(book,query), DateTime.now(), broad:ranked!=null);
+                        if(ranked!=null){
+                          hits.removeWhere((h)=>!ranked!.contains(h.source));
+                          hits.sort((a,b)=>ranked!.indexOf(a.source).compareTo(ranked!.indexOf(b.source)));
+                        }
                         if (hits.isEmpty) {
                           return Text(
                             RegExp('为什么|原因').hasMatch(query)
