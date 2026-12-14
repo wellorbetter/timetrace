@@ -3,8 +3,9 @@ import '../memory/follow_up.dart';
 bool applyConfirmedAction(FollowUp step, String? action, DateTime now) {
   if (action == 'complete' &&
       step.canFinish &&
-      step.status == FollowStatus.done)
+      step.status == FollowStatus.done) {
     return true;
+  }
   if (!step.due(now)) return false;
   switch (action) {
     case 'complete' when step.canFinish:

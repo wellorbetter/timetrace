@@ -19,8 +19,9 @@ final linkedTasksProvider = Provider<void>((ref) {
             .firstOrNull;
         if (task != null && step.status != FollowStatus.cancelled) {
           if (!task.done) {
-            if (step.status == FollowStatus.done)
+            if (step.status == FollowStatus.done) {
               ref.read(timeToolsProvider.notifier).toggleTask(task.id);
+            }
             continue;
           }
           step.status = FollowStatus.done;

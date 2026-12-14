@@ -56,8 +56,9 @@ Future<List<int>> rankLocal(List<String> input, {int port = 11434}) async {
           .join()
           .timeout(const Duration(seconds: 15)),
     );
-    if (data is! Map || data['embeddings'] is! List)
+    if (data is! Map || data['embeddings'] is! List) {
       throw const FormatException();
+    }
     final vectors = data['embeddings'] as List;
     if (vectors.length != input.length ||
         vectors.any(
@@ -66,8 +67,9 @@ Future<List<int>> rankLocal(List<String> input, {int port = 11434}) async {
               v.isEmpty ||
               v.any((x) => x is! num) ||
               v.length != vectors.first.length,
-        ))
+        )) {
       throw const FormatException();
+    }
     final scores = <int, double>{};
     for (var i = 1; i < vectors.length; i++) {
       double dot = 0, x = 0, y = 0;

@@ -12,8 +12,9 @@ Moment? activitySeed(ProjectBook book, FeedFragment row) {
   final start = row.visibleStartUtc, end = row.visibleEndUtc;
   if (book.moments.values.any(
     (m) => !m.isNote && m.start.isBefore(end) && m.end.isAfter(start),
-  ))
+  )) {
     return null;
+  }
   return Moment(
     start,
     end,
