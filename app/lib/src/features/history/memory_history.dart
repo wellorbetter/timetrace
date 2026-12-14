@@ -11,6 +11,7 @@ import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
 import '../memory/recall.dart';
 import '../daily_review/daily_review.dart';
+import '../memory_questions/memory_questions.dart';
 
 enum HistoryLayer { apps, memory }
 
@@ -85,6 +86,7 @@ class MemoryHistory extends ConsumerWidget {
                   ),
                   const QuickNoteButton(),
                   const RecallButton(),
+                  AskButton(book),
                 ],
               ),
               const SizedBox(height: 12),
