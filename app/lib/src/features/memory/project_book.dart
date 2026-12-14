@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,10 +24,11 @@ class Moment {
     this.project,
     this.note, {
     this.excluded = false,
+    this.decision = false,
   });
   final DateTime start, end;
   final String app, project, note;
-  final bool excluded;
+  final bool excluded, decision;
   String get id =>
       '${start.microsecondsSinceEpoch}-${end.microsecondsSinceEpoch}';
   String get stamp => start.toLocal().toString().substring(0, 16);
@@ -37,6 +39,7 @@ class Moment {
     'project': project,
     'note': note,
     'excluded': excluded,
+    'decision': decision,
   };
   Moment.fromJson(Map<String, dynamic> data)
     : this(
@@ -46,6 +49,7 @@ class Moment {
         data['project'],
         data['note'],
         excluded: data['excluded'],
+        decision: data['decision'] ?? false,
       );
 }
 
@@ -60,6 +64,13 @@ class ProjectBook extends ChangeNotifier {
       final m = Moment.fromJson(item);
       moments[m.id] = m;
     }
+    reviewed.addAll(Map<String, bool>.from(data['reviewed'] ?? {}));
+    latest.addAll(Map<String, String>.from(data['latest'] ?? {}));
+    repeated.addAll(List<String>.from(data['repeated'] ?? []));
+    dirty.addAll(
+      List<String>.from(data['dirty'] ?? moments.values.map((m) => m.project)),
+    );
+    if (dirty.isNotEmpty) _schedule();
     for (final row in data['aliases']) {
       aliases.add((
         app: row['app'] as String,
@@ -109,13 +120,62 @@ class ProjectBook extends ChangeNotifier {
       ..sort((a, b) => b.start.compareTo(a.start));
   }
 
+  final dirty = <String>{};
+  final latest = <String, String>{};
+  final repeated = <String>{};
+  final reviewed = <String, bool>{};
+  Timer? _idle;
+
+  void _schedule() {
+    _idle?.cancel();
+    _idle = Timer(const Duration(seconds: 30), organize);
+  }
+
+  void _invalidate(String project) {
+    if (project.isEmpty) return;
+    latest.remove(project);
+    repeated.remove(project);
+    dirty.add(project);
+    _schedule();
+  }
+
+  void organize() {
+    _idle?.cancel();
+    if (dirty.isEmpty) return;
+    for (final project in dirty) {
+      final rows = visible.where((m) => m.project == project).toList()
+        ..sort((a, b) => b.start.compareTo(a.start));
+      final decision = rows
+          .where((m) => m.decision && m.note.isNotEmpty)
+          .firstOrNull;
+      if (decision != null) latest[project] = decision.id;
+      if (rows.map((m) => m.stamp.substring(0, 10)).toSet().length > 1) {
+        repeated.add(project);
+      } else {
+        reviewed.remove(project);
+      }
+    }
+    dirty.clear();
+    save();
+  }
+
+  @override
+  void dispose() {
+    _idle?.cancel();
+    super.dispose();
+  }
+
   void forget(String id) {
-    moments.remove(id);
+    final old = moments.remove(id);
+    if (old != null) _invalidate(old.project);
     // Candidate links contain only timestamps. A missing target is shown as unavailable.
     save();
   }
 
   void put(Moment m) {
+    final old = moments[m.id];
+    if (old != null) _invalidate(old.project);
+    _invalidate(m.project);
     moments[m.id] = m;
     save();
   }
@@ -126,6 +186,10 @@ class ProjectBook extends ChangeNotifier {
       final next = File('${file!.path}.new');
       next.writeAsStringSync(
         jsonEncode({
+          'reviewed': reviewed,
+          'latest': latest,
+          'repeated': repeated.toList(),
+          'dirty': dirty.toList(),
           'links': links,
           'moments': moments.values.toList(),
           'aliases': [

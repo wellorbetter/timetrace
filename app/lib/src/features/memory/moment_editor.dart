@@ -50,7 +50,7 @@ Future<void> editMoment(
   bool matched = false,
 }) async {
   var project = m.project, note = m.note, alias = '';
-  var excluded = m.excluded;
+  var excluded = m.excluded, decision = m.decision;
   final rules = book.aliases.where((r) => r.app == m.app).toSet();
   await showDialog<void>(
     context: context,
@@ -78,6 +78,12 @@ Future<void> editMoment(
                   maxLines: 3,
                   decoration: const InputDecoration(labelText: '本人补充或决定'),
                   onChanged: (v) => note = v.trim(),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: decision,
+                  onChanged: (v) => update(() => decision = v!),
+                  title: const Text('标为这个项目的明确决定'),
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -122,8 +128,9 @@ Future<void> editMoment(
             onPressed: () {
               book.aliases.removeWhere((r) => r.app == m.app);
               book.aliases.addAll(rules);
-              if (alias.isNotEmpty && project.isNotEmpty)
+              if (alias.isNotEmpty && project.isNotEmpty) {
                 book.aliases.add((app: m.app, alias: alias, project: project));
+              }
               book.put(
                 Moment(
                   m.start,
@@ -132,6 +139,7 @@ Future<void> editMoment(
                   project,
                   note,
                   excluded: excluded,
+                  decision: decision,
                 ),
               );
               Navigator.pop(context);

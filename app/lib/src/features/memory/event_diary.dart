@@ -92,8 +92,9 @@ class CandidateActions extends StatelessWidget {
                 ],
               ),
             );
-            if (copy != null && copy.isNotEmpty && context.mounted)
+            if (copy != null && copy.isNotEmpty && context.mounted) {
               duplicate(copy);
+            }
           },
           child: const Text('编辑副本'),
         ),

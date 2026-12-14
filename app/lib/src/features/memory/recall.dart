@@ -49,8 +49,9 @@ class _RecallState extends ConsumerState<RecallDialog> {
                 listenable: book,
                 builder: (context, _) {
                   final rows = book.search(query);
-                  if (rows.isEmpty)
+                  if (rows.isEmpty) {
                     return const Center(child: Text('没有匹配的记录。可在时间线展开活动，补充一句。'));
+                  }
                   return ListView.builder(
                     itemCount: rows.length,
                     itemBuilder: (context, i) {
@@ -73,6 +74,37 @@ class _RecallState extends ConsumerState<RecallDialog> {
                               ),
                               if (m.note.isNotEmpty)
                                 SelectableText('本人补充　${m.note}'),
+                              if (m.decision)
+                                Text(
+                                  book.latest[m.project] == m.id
+                                      ? '当前决定'
+                                      : book.dirty.contains(m.project)
+                                      ? '明确决定 · 等待整理'
+                                      : '历史决定',
+                                ),
+                              if (book.repeated.contains(m.project) &&
+                                  rows.indexWhere(
+                                        (r) => r.project == m.project,
+                                      ) ==
+                                      i)
+                                if (book.reviewed[m.project] == true)
+                                  const Text('已确认为常用项目')
+                                else if (book.reviewed[m.project] == null)
+                                  Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      const Text('多天有活动，设为常用项目？'),
+                                      for (final yes in [true, false])
+                                        TextButton(
+                                          onPressed: () {
+                                            book.reviewed[m.project] = yes;
+                                            book.save();
+                                          },
+                                          child: Text(yes ? '确认' : '忽略'),
+                                        ),
+                                    ],
+                                  ),
                               if (drafts > 0)
                                 Text('曾用于 $drafts 份日记候选。生成文本不作为事实依据。'),
                               Wrap(
@@ -132,6 +164,7 @@ class _RecallState extends ConsumerState<RecallDialog> {
         ),
       ),
       actions: [
+        TextButton(onPressed: book.organize, child: const Text('立即整理')),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('关闭'),
