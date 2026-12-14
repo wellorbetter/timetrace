@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../time_tools/providers/time_tools_provider.dart';
 
 class TaskAction extends StatelessWidget {
-  const TaskAction(this.action, {super.key});
+  const TaskAction(this.action, {super.key, this.onSaved});
+  final ValueChanged<String>? onSaved;
   final String action;
   @override
   Widget build(BuildContext context) => TextButton.icon(
@@ -26,7 +27,7 @@ class TaskAction extends StatelessWidget {
                     decoration: const InputDecoration(labelText: '任务内容'),
                     onChanged: (v) => update(() => text = v.trim()),
                   ),
-                  const Text('仅写入任务清单，原跟进保持不变。'),
+                  Text(onSaved == null ? '仅写入任务清单。' : '添加后任意一端完成，另一端也会完成。删除任务只解除关联。'),
                 ],
               ),
             ),
@@ -59,8 +60,10 @@ class TaskAction extends StatelessWidget {
       } else if (!tasks.addTask(confirmed)) {
         message = '未添加，请检查任务内容和清单容量';
       } else {
+        final id = container.read(timeToolsProvider).data.tasks.last.id;
         await tasks.flush();
         if (!context.mounted) return;
+        if (!container.read(timeToolsProvider).dirty) onSaved?.call(id);
         message = container.read(timeToolsProvider).dirty
             ? '任务暂未保存，请在任务清单重试'
             : '已加入本机任务清单';

@@ -165,7 +165,13 @@ class FollowControls extends StatelessWidget {
           Text('稍后至 ${step.later!.toLocal().toString().substring(0, 16)}'),
         Wrap(
           children: [
-            TaskAction(step.action),
+            if (step.taskId == null)
+              TaskAction(step.action, onSaved: (id) {
+                step.taskId = id;
+                book.save();
+              })
+            else
+              TextButton(onPressed: () {step.taskId = null; book.save();}, child: const Text('解除任务关联')),
             TextButton(
               onPressed: () => _edit(context, step),
               child: const Text('修改条件'),

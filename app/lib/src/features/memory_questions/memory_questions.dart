@@ -4,6 +4,7 @@ import '../memory/moment_editor.dart';
 import '../memory/event_diary.dart';
 import '../preferences/preferences.dart';
 import '../memory/project_book.dart';
+import '../memory/follow_up.dart';
 
 typedef Citation = ({Moment source, String text});
 
@@ -46,7 +47,7 @@ List<Citation> askBook(ProjectBook book, String query, DateTime now) {
     }
     if (decision && !m.decision) continue;
     final step = book.steps[m.id];
-    if (steps && (step == null || !book.eligible(step, now))) continue;
+    if (steps && (step == null || step.status != FollowStatus.active || !step.until.isAfter(now))) continue;
     final text = steps ? step!.action : m.note;
     if (text.isEmpty || (reason && !RegExp('因为|为了|原因|由于').hasMatch(text))) {
       continue;

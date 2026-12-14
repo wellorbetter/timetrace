@@ -26,6 +26,7 @@ class FollowUp {
       ).join();
   final String id, source;
   String action;
+  String? taskId;
   String? evidenceId;
   String? pairing;
   String? sharedSummary;
@@ -74,6 +75,7 @@ class FollowUp {
     pairing = row['pairing'];
     sharedSummary = row['summary'];
     canFinish = row['canFinish'] ?? false;
+    taskId = row['taskId'];
     evidenceId = row['evidenceId'];
     if (row['phase'] != null) phase = ProgressPhase.values.byName(row['phase']);
     status = FollowStatus.values.byName(row['state']);
@@ -88,6 +90,7 @@ class FollowUp {
     if (rating != null) 'rating': rating!.name,
     'phase': phase?.name,
     'evidenceId': evidenceId,
+    if (taskId != null) 'taskId': taskId,
     'id': id,
     'source': source,
     'action': action,

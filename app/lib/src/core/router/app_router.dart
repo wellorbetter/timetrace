@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../features/daily_review/daily_review.dart';
+import '../../features/linked_tasks/linked_tasks.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +37,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    ref.watch(linkedTasksProvider);
     final route = GoRouterState.of(context).uri.path;
     final history = route.startsWith('/dashboard/time-history/');
     if (route == '/feed' || route == '/dashboard') _lastMainRoute = route;
