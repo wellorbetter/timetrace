@@ -89,7 +89,8 @@ class FollowControls extends StatelessWidget {
                           ..action = action
                           ..trigger = condition
                           ..until = until
-                          ..later = null;
+                          ..later = null
+                          ..clearEvidence();
                       }
                       book.save();
                       Navigator.pop(context);
@@ -125,6 +126,7 @@ class FollowControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (step.phase != null) Text(step.phase!.label),
         Text('下一步 · ${step.action}'),
         Text(
           '${step.condition} · 截止 ${step.until.toLocal().toString().substring(0, 16)}',

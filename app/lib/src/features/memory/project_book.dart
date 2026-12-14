@@ -171,6 +171,7 @@ class ProjectBook extends ChangeNotifier {
   }
 
   final steps = <String, FollowUp>{};
+  void Function(Moment)? onProgress;
 
   bool eligible(FollowUp step, DateTime now) =>
       steps[step.source] == step &&
@@ -179,6 +180,9 @@ class ProjectBook extends ChangeNotifier {
 
   void forget(String id) {
     steps.remove(id);
+    for (final step in steps.values) {
+      if (step.evidenceId == id) step.clearEvidence();
+    }
     final old = moments.remove(id);
     if (old != null) _invalidate(old.project);
     // Candidate links contain only timestamps. A missing target is shown as unavailable.
@@ -191,7 +195,18 @@ class ProjectBook extends ChangeNotifier {
     if (m.excluded || old?.project != m.project) steps.remove(m.id);
     _invalidate(m.project);
     moments[m.id] = m;
+    for (final step in steps.values) {
+      if (step.evidenceId == m.id &&
+          (m.excluded || old?.note != m.note || old?.project != m.project)) {
+        step.clearEvidence();
+      }
+    }
     save();
+    if (!m.excluded &&
+        m.note.isNotEmpty &&
+        (old?.note != m.note || old?.project != m.project)) {
+      onProgress?.call(m);
+    }
   }
 
   void save() {

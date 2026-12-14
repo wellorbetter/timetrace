@@ -11,9 +11,11 @@ import 'project_book.dart';
 
 List<Moment> resumeProject(ProjectBook book, String? project, DateTime now) => [
   for (final step in book.steps.values)
-    if (step.trigger == Trigger.project &&
+    if ((step.trigger == Trigger.project ||
+            step.phase == ProgressPhase.suggestion) &&
         book.eligible(step, now) &&
-        book.moments[step.source]!.project == project)
+        (book.moments[step.source]!.project == project ||
+            (project == null && step.phase == ProgressPhase.suggestion)))
       book.moments[step.source]!,
 ];
 
@@ -130,6 +132,18 @@ class _ResumeState extends ConsumerState<ResumeStrip> {
                             onPressed: () => editMoment(context, book, m),
                             child: Text('${m.stamp} · ${m.note}'),
                           ),
+                          if (book.steps[m.id]!.phase ==
+                                  ProgressPhase.suggestion &&
+                              book.moments[book.steps[m.id]!.evidenceId] !=
+                                  null)
+                            TextButton(
+                              onPressed: () => editMoment(
+                                context,
+                                book,
+                                book.moments[book.steps[m.id]!.evidenceId]!,
+                              ),
+                              child: const Text('导入后仍有两份，建议复查去重逻辑 · 查看依据'),
+                            ),
                           FollowControls(book, m),
                         ],
                       ),

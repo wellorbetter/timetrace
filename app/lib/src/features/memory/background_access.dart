@@ -11,6 +11,23 @@ enum Evidence { none, sameName, duplicate }
 
 enum Advice { quiet, observe, review }
 
+// Restrict the local classifier to the consented photo-import scenario.
+Evidence photoEvidence(String text) {
+  if (!text.contains('导入') ||
+      RegExp('未导入|没有导入|导入失败|假设|如果|是否|[？?]').hasMatch(text)) {
+    return Evidence.none;
+  }
+  if (RegExp('同一张|相同内容|同一份照片').hasMatch(text) &&
+      RegExp('导入.{0,4}(两次|2次|两遍|2遍)').hasMatch(text) &&
+      RegExp('(仍|还|保留|出现|产生|变成).{0,5}(两份|2份|两张|2张)').hasMatch(text)) {
+    return Evidence.duplicate;
+  }
+  if (RegExp('同名|文件名相同').hasMatch(text) && RegExp('照片|图片|文件').hasMatch(text)) {
+    return Evidence.sameName;
+  }
+  return Evidence.none;
+}
+
 typedef Post =
     Future<Map<String, dynamic>> Function(String, Map<String, String>);
 
@@ -33,15 +50,33 @@ class DecisionConnection {
     final response = await req.close();
     final body = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) throw const HttpException('请求失败');
-    if (path == '/api/login')
-      _session = response.cookies.firstWhere((c) => c.name == 'tt_session');
-    return jsonDecode(body) as Map<String, dynamic>;
+    if (path == '/api/login') {
+      _session = response.cookies
+          .where((c) => c.name == 'tt_session')
+          .firstOrNull;
+      if (_session == null) throw const FormatException('登录未成功');
+    }
+    final value = jsonDecode(body);
+    if (value is! Map<String, dynamic>) throw const FormatException('无效的服务响应');
+    return value;
   }
 }
 
 final backgroundProvider = Provider<BackgroundAccess>((ref) {
   final access = BackgroundAccess();
-  ref.onDispose(access.dispose);
+  final book = ref.read(projectBookProvider);
+  book.onProgress = (moment) => unawaited(access.assess(book, moment));
+  access.addListener(() {
+    if (access.stepId != null) return;
+    for (final step in book.steps.values) {
+      if (step.phase != null) step.clearEvidence();
+    }
+    book.save();
+  });
+  ref.onDispose(() {
+    book.onProgress = null;
+    access.dispose();
+  });
   return access;
 });
 
@@ -51,6 +86,52 @@ class BackgroundAccess extends ChangeNotifier {
   Post? _send;
   VoidCallback? _close;
   int _revision = 0;
+  Timer? _expiry;
+
+  Future<void> assess(ProjectBook book, Moment moment) async {
+    final step = book.steps.values.where((s) => s.id == stepId).firstOrNull;
+    if (step == null ||
+        step.trigger != Trigger.photoImport ||
+        !book.eligible(step, DateTime.now()) ||
+        moment.excluded ||
+        step.source == moment.id) {
+      return;
+    }
+    final source = book.moments[step.source]!;
+    if (moment.project != source.project ||
+        moment.start.isBefore(source.end) ||
+        step.evidenceId == moment.id) {
+      return;
+    }
+    final text = moment.note;
+    final signal = photoEvidence(text);
+    if (signal == Evidence.none) {
+      if (step.evidenceId == null) {
+        step.phase = ProgressPhase.filtered;
+        book.save();
+      }
+      return;
+    }
+    step.evidenceId = moment.id;
+    step.phase = ProgressPhase.requested;
+    book.save();
+    final result = await decide(step.id, signal);
+    if (stepId != step.id ||
+        book.moments[moment.id]?.note != moment.note ||
+        step.evidenceId != moment.id ||
+        !book.eligible(step, DateTime.now()) ||
+        step.trigger != Trigger.photoImport) {
+      return;
+    }
+    step.phase = result == Advice.review && signal == Evidence.duplicate
+        ? ProgressPhase.suggestion
+        : result == null
+        ? ProgressPhase.failed
+        : result == Advice.observe
+        ? ProgressPhase.observed
+        : ProgressPhase.quiet;
+    book.save();
+  }
 
   Future<void> allow(String step, Post post, {VoidCallback? close}) async {
     final revision = ++_revision;
@@ -61,8 +142,12 @@ class BackgroundAccess extends ChangeNotifier {
       close?.call();
       return;
     }
+    if (result['grant'] is! String) {
+      throw const FormatException('未收到授权');
+    }
     _grant = result['grant'] as String;
     stepId = step;
+    _expiry = Timer(const Duration(hours: 1), revoke);
     _send = post;
     _close = close;
     notifyListeners();
@@ -76,9 +161,10 @@ class BackgroundAccess extends ChangeNotifier {
         'grant': _grant!,
         'evidence': signal.name,
       }).timeout(const Duration(seconds: 8));
-      if (revision != _revision || result['evidence'] != signal.name)
+      if (revision != _revision || result['evidence'] != signal.name) {
         return null;
-      return Advice.values.byName(result['action']);
+      }
+      return Advice.values.where((v) => v.name == result['action']).firstOrNull;
     } on Exception {
       return null;
     }
@@ -87,16 +173,18 @@ class BackgroundAccess extends ChangeNotifier {
   Future<void> revoke() async {
     final send = _send, grant = _grant, close = _close;
     _revision++;
+    _expiry?.cancel();
     stepId = null;
     _grant = null;
     _send = null;
     _close = null;
     notifyListeners();
     try {
-      if (send != null && grant != null)
+      if (send != null && grant != null) {
         await send('/api/follow/revoke', {
           'grant': grant,
         }).timeout(const Duration(seconds: 6));
+      }
     } on Exception {
       // The local grant is already gone. The short server lease also expires.
     } finally {
@@ -107,6 +195,7 @@ class BackgroundAccess extends ChangeNotifier {
   @override
   void dispose() {
     _revision++;
+    _expiry?.cancel();
     _close?.call();
     super.dispose();
   }
@@ -168,9 +257,10 @@ class _ConsentState extends State<_Consent> {
       await connection
           .post('/api/login', {'email': account, 'password': secret})
           .timeout(const Duration(seconds: 10));
-      if (!mounted || !widget.book.eligible(step!, DateTime.now())) {
-        connection.close();
-        return;
+      if (!mounted ||
+          !widget.book.eligible(step!, DateTime.now()) ||
+          step!.trigger != Trigger.photoImport) {
+        throw const FormatException('跟进已失效');
       }
       await widget.access.allow(
         step!.id,
@@ -180,11 +270,12 @@ class _ConsentState extends State<_Consent> {
       if (mounted) Navigator.pop(context);
     } on Exception {
       connection.close();
-      if (mounted)
+      if (mounted) {
         setState(() {
           pending = false;
           error = '授权失败，仍可使用本地跟进。';
         });
+      }
     }
   }
 

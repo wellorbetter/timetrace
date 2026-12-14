@@ -1,5 +1,17 @@
 import 'dart:math';
 
+enum ProgressPhase {
+  filtered('本机判定 · 未唤醒'),
+  requested('判定相关 · 已请求'),
+  suggestion('复查重复导入'),
+  failed('请求未完成 · 未展示'),
+  observed('已唤醒 · 同名不足以证明内容相同'),
+  quiet('已唤醒 · 静默');
+
+  const ProgressPhase(this.label);
+  final String label;
+}
+
 enum Trigger { project, photoImport }
 
 enum FollowStatus { active, done, cancelled }
@@ -12,6 +24,13 @@ class FollowUp {
       ).join();
   final String id, source;
   String action;
+  String? evidenceId;
+  ProgressPhase? phase;
+  void clearEvidence() {
+    evidenceId = null;
+    phase = null;
+  }
+
   Trigger trigger;
   DateTime until;
   DateTime? later;
@@ -29,10 +48,14 @@ class FollowUp {
       action = row['action'],
       trigger = Trigger.values.byName(row['trigger']),
       until = DateTime.parse(row['until']) {
+    evidenceId = row['evidenceId'];
+    if (row['phase'] != null) phase = ProgressPhase.values.byName(row['phase']);
     status = FollowStatus.values.byName(row['state']);
     if (row['later'] != null) later = DateTime.parse(row['later']);
   }
   Map<String, dynamic> toJson() => {
+    'phase': phase?.name,
+    'evidenceId': evidenceId,
     'id': id,
     'source': source,
     'action': action,
