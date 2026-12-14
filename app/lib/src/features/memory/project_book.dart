@@ -203,7 +203,7 @@ class ProjectBook extends ChangeNotifier {
     save();
   }
 
-  void put(Moment m) {
+  void put(Moment m, {bool assess = true}) {
     final old = moments[m.id];
     if (old != null) _invalidate(old.project);
     if (m.excluded || old?.project != m.project) steps.remove(m.id);
@@ -216,7 +216,8 @@ class ProjectBook extends ChangeNotifier {
       }
     }
     save();
-    if (!m.excluded &&
+    if (assess &&
+        !m.excluded &&
         m.note.isNotEmpty &&
         (old?.note != m.note || old?.project != m.project)) {
       onProgress?.call(m);
