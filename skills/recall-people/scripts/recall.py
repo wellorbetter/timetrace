@@ -22,7 +22,7 @@ def query(db, request):
             "WHERE name=? OR alias=? ORDER BY id LIMIT 20", (term, term)
         )
     person = request.get("person")
-    if type(person) is not int or person <= 0:
+    if type(person) is not int or person < 0:
         raise ValueError()
     if operation == "profile":
         return db.execute("SELECT * FROM recall_people WHERE id=?", (person,))

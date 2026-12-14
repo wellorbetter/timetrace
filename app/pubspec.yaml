@@ -49,6 +49,7 @@ dependencies:
   flutter_markdown: ^0.7.7+1
   ffi: ^2.2.0
   sqlite3: ^3.6.0
+  crypto: ^3.0.7
   win32: ^5.15.0
 
 dev_dependencies:

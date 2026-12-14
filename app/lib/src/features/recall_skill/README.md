@@ -12,6 +12,8 @@
 
 将仓库中的 skills/recall-people 目录交给本机助手的 Skill 加载器，使用 Python 3.9+ 与支持 FTS5 trigram 的 SQLite，运行时只依赖标准库。在人物簿中开启本机查询权限。使用系统用户目录中的 TimeTrace/people.sqlite，按 [操作协议](../../../../../skills/recall-people/SKILL.md) 传入 JSON。仅在受信任的本地环境启用。
 
+从初始化入口保存到“我的笔记”时，按名称解析该归档，编号 0 可正常查询。导入时间与事件时间可能不同。撤销批次后重新查询。
+
 ## 测试
 
 在 Flutter 项目目录运行 `flutter test --no-pub test/features/recall_skill_test.dart`。仅用合成样本，实际设备和外部运行时另验。

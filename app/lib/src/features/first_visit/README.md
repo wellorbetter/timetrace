@@ -8,6 +8,10 @@
 
 不生成虚构决定，不保存窗口名，不改变原统计。
 
+## 从已有资料开始
+
+无需等到有活动记录。首次引导提供初始化记忆入口，稍后也可在人物簿打开。参见[导入流程](../memory_import/README.md)。
+
 ## 测试
 
 在 Flutter 项目目录运行 `flutter test --no-pub test/features/first_visit_test.dart`。界面、真实硬件和外部模型须单独验收。

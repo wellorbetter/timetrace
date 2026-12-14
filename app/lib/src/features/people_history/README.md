@@ -16,6 +16,10 @@
 
 查询授权面向遵守约定的本地客户端。库使用本机账户目录下的普通 SQLite 文件，未提供额外加密或系统级访问控制。撤销授权不清除已被其他程序读取的副本。
 
+## 初始化
+
+从[初始化记忆](../memory_import/README.md)批量预览导出材料或撤销选定批次。进入导入页会停止新的屏幕订阅，返回后可重新开启。
+
 ## 测试
 
 在 Flutter 项目目录运行 `flutter test --no-pub test/features/people_history_test.dart`。仅用合成样本，实际设备和外部运行时另验。

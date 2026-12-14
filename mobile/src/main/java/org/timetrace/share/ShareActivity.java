@@ -13,7 +13,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
@@ -30,7 +29,7 @@ public final class ShareActivity extends Activity {
     private TextView status;
     private EditText editor;
     private Button export;
-    private TextRecognizer recognizer;
+    private Thread worker;
     private String pending;
     private long sharedAt;
 
@@ -50,7 +49,7 @@ public final class ShareActivity extends Activity {
         editor.setHint("核对文字并删去无关内容");
         page.addView(editor, new LinearLayout.LayoutParams(-1, 0, 1));
         TextView notice = new TextView(this);
-        notice.setText("仅导出编辑框中的文字和分享时间。文件是明文，请选择本机文件夹。");
+        notice.setText("请核对日期与说话人。仅导出编辑框文字和分享时间。明文文件请保存到本机。");
         page.addView(notice);
         export = new Button(this);
         export.setText("确认并选择保存位置");
@@ -86,7 +85,7 @@ public final class ShareActivity extends Activity {
             case IMAGE:
                 Object value = intent.getParcelableExtra(Intent.EXTRA_STREAM);
                 if (value instanceof Uri && "content".equals(((Uri) value).getScheme())) {
-                    recognize((Uri) value);
+                    recognize((Uri) value, "image/png".equals(intent.getType()));
                 } else {
                     status.setText("无法读取所选图片");
                 }
@@ -96,25 +95,31 @@ public final class ShareActivity extends Activity {
         }
     }
 
-    private void recognize(Uri uri) {
+    private void recognize(Uri uri, boolean png) {
         status.setText("正在本机识别图片…");
         editor.setEnabled(false);
-        try {
-            InputImage image = InputImage.fromFilePath(this, uri);
-            recognizer = TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
-            recognizer.process(image).addOnCompleteListener(result -> {
-                if (isDestroyed() || isFinishing()) return;
-                editor.setEnabled(true);
-                if (result.isSuccessful() && !result.getResult().getText().trim().isEmpty()) {
-                    editor.setText(result.getResult().getText());
-                } else {
-                    status.setText("未识别文字，可手动输入");
-                }
-            });
-        } catch (IOException | SecurityException | IllegalArgumentException error) {
-            editor.setEnabled(true);
-            status.setText("图片不可用，可手动输入");
-        }
+        worker = new Thread(() -> {
+            try (TextRecognizer reader = TextRecognition.getClient(
+                    new ChineseTextRecognizerOptions.Builder().build())) {
+                String text = ScreenshotOcr.read(this, uri, png, reader);
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    editor.setEnabled(true);
+                    if (!text.trim().isEmpty()) editor.setText(text);
+                    else status.setText("未识别文字，可手动输入");
+                });
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            } catch (IOException | SecurityException | IllegalArgumentException
+                     | java.util.concurrent.ExecutionException error) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    editor.setEnabled(true);
+                    status.setText("图片不可用，请重新分享或手动输入");
+                });
+            }
+        });
+        worker.start();
     }
 
     private void chooseFile() {
@@ -160,7 +165,7 @@ public final class ShareActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (recognizer != null) recognizer.close();
+        if (worker != null) worker.interrupt();
         super.onDestroy();
     }
 }

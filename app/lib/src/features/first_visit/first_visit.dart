@@ -5,6 +5,7 @@ import '../browsing/models/feed_fragment.dart';
 import '../browsing/providers/feed_projection_provider.dart';
 import '../memory/project_book.dart';
 import '../memory/moment_editor.dart';
+import '../people_history/people_history.dart';
 
 Moment? activitySeed(ProjectBook book, FeedFragment row) {
   final app = row.appDisplayName;
@@ -49,6 +50,11 @@ class FirstVisit extends ConsumerWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
+                TextButton.icon(
+                  onPressed: () => openPeople(context, initialize: true),
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: const Text('初始化记忆 · 从笔记或聊天导入'),
+                ),
                 if (recent == null)
                   const Text('点击随手记，留下一句话。可以稍后补充项目和下一步。')
                 else ...[

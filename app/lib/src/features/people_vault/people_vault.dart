@@ -97,7 +97,7 @@ class PeopleVault {
     if (source.text.trim().isEmpty || summary.trim().isEmpty) {
       throw ArgumentError('Text required');
     }
-    db.execute('BEGIN IMMEDIATE');
+    db.execute('SAVEPOINT save_event');
     try {
       db.execute(
         '''INSERT INTO events(person,source,app,at,raw,summary,task)
@@ -126,10 +126,10 @@ class PeopleVault {
           replaces,
         ]);
       }
-      db.execute('COMMIT');
+      db.execute('RELEASE save_event');
       return inserted;
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.execute('ROLLBACK TO save_event; RELEASE save_event');
       rethrow;
     }
   }

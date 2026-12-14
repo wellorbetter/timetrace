@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:timetrace_app/src/features/memory_import/memory_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timetrace_app/src/features/people_vault/people_vault.dart';
@@ -56,6 +57,22 @@ void main() {
     );
     expect((await ask('context'))['error'], 'disabled');
     db.allowQueries(true);
+    final imports = ImportBook(db);
+    imports.commit(0, [SourceText('mock-import', '模拟笔记', at, '模拟长截图文字')]);
+    final self = (await ask(
+      'resolve_person',
+      query: '我的笔记',
+    ))['rows'].single['id'];
+    expect(
+      (await ask(
+        'find_events',
+        person: self,
+        query: '长截图',
+      ))['rows'].single['summary'],
+      '模拟长截图文字',
+    );
+    imports.undo(imports.batches.single.batch);
+    expect((await ask('find_events', person: self))['rows'], isEmpty);
     expect((await ask('context'))['rows'].single['goals'], '学习天文');
     expect((await ask('resolve_person', query: '模拟甲'))['rows'], hasLength(2));
     expect((await ask('resolve_person', query: '甲'))['rows'].single['id'], p);

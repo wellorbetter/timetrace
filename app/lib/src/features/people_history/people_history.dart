@@ -4,9 +4,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../people_vault/people_vault.dart';
 import '../local_jev/local_jev.dart';
+import '../memory_import/memory_import.dart';
 import '../screen_sources/screen_sources.dart';
 
-Future<void> openPeople(BuildContext context) async {
+Future<void> openPeople(BuildContext context, {bool initialize = false}) async {
   final PeopleVault vault;
   try {
     vault = PeopleVault.open();
@@ -16,13 +17,16 @@ Future<void> openPeople(BuildContext context) async {
     ).showSnackBar(const SnackBar(content: Text('人物库暂时无法打开')));
     return;
   }
-  await Navigator.of(
-    context,
-  ).push<void>(MaterialPageRoute(builder: (_) => PeopleHistory(vault)));
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => PeopleHistory(vault, initialize: initialize),
+    ),
+  );
 }
 
 class PeopleHistory extends StatefulWidget {
-  const PeopleHistory(this.vault, {super.key});
+  const PeopleHistory(this.vault, {super.key, this.initialize = false});
+  final bool initialize;
   final PeopleVault vault;
   @override
   State<PeopleHistory> createState() => _PeopleHistoryState();
@@ -38,6 +42,32 @@ class _PeopleHistoryState extends State<PeopleHistory> {
   int? chosen;
   String filter = '';
   final search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialize) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openImport();
+      });
+    }
+  }
+
+  Future<void> openImport() async {
+    if (session != null) setState(stop);
+    final target = await Navigator.of(
+      context,
+    ).push<int>(MaterialPageRoute(builder: (_) => MemoryImport(v)));
+    if (!mounted) return;
+    setState(() {
+      if (target != null) {
+        chosen = target;
+        search.clear();
+        filter = '';
+        openOnly = false;
+      }
+    });
+  }
 
   void stop() {
     timer?.cancel();
@@ -369,6 +399,10 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                       }
                     },
                     child: const Text('手动记下'),
+                  ),
+                  OutlinedButton(
+                    onPressed: openImport,
+                    child: const Text('初始化记忆'),
                   ),
                   OutlinedButton(
                     onPressed: importShare,

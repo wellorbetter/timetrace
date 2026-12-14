@@ -14,6 +14,12 @@
 
 在电脑的记忆历史中选择“人物与记忆 → 导入手机记录”，核对人物、摘要和旧约定。若交接内容是改期，确认时选中原约定。人物簿和查询工具可通过新记录的 replaces 字段核对旧事件编号。两端共用虚构的 src/test/resources/fixture.json 验证字段格式。在 app 下运行 `flutter test --no-pub test/features/mobile_share_test.dart`。
 
+## 长截图
+
+在长截图应用的预览页或结果浮窗点击分享，选 TimeTrace 手记。使用标准 ACTION_SEND、image/png 和临时授权的内容 URI，应用不需要相册权限或读取聊天软件的数据库。按 [Android 区域解码](https://developer.android.com/reference/android/graphics/BitmapRegionDecoder) 分段，每段保留上下文，根据识别行中心所在区域拼接，不按句子内容去重。非 PNG 仍走普通图片识别。
+
+边界识别可能有遗漏或重复。先核对文字、说话人和日期，超过 32000 个字符时请缩短选区。导出只包含文字和分享时间，原图仍由源应用管理。可在桌面“初始化记忆 → 手机手记”多选这些文件。没有自动推断聊天对象或读取完整会话。
+
 ## 测试
 
 在仓库根目录运行 `gradle -p mobile testDebugUnitTest assembleDebug`。仅用合成样本，实际设备和外部运行时另验。
