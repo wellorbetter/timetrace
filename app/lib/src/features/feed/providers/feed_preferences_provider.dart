@@ -3,6 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/preferences/ui_preferences_controller.dart';
 
 bool validFeedBucketMinutes(int minutes) => minutes >= 1 && minutes <= 1440;
+
+DateTime endOfFeedBucket(DateTime start, Duration size) {
+  final midnight = DateTime(start.year, start.month, start.day + 1);
+  final end = start.add(size);
+  return end.isAfter(midnight) ? midnight : end;
+}
+
 DateTime floorFeedBucketLocal(DateTime value, int minutes) {
   if (!validFeedBucketMinutes(minutes))
     throw ArgumentError.value(minutes, 'minutes');

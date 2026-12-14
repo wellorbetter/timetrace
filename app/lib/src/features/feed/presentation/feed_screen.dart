@@ -22,6 +22,7 @@ import '../../browsing/providers/feed_projection_provider.dart';
 import '../../dashboard/presentation/widgets/app_color.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
 import '../providers/feed_preferences_provider.dart';
+import '../domain/activity_run.dart';
 
 /// Finite seek ceiling; null rejects invalid geometry before scheduling work.
 /// log2(span / .5) is computed without doubling a potentially maximal double.
@@ -1416,7 +1417,7 @@ class _ActivityEvidenceState extends State<_ActivityEvidence> {
           padding: const EdgeInsets.all(MaterialTokens.spaceMd),
           child: Column(
             children: [
-              for (final change in changes)
+              for (final change in changes) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: LayoutBuilder(
@@ -1500,6 +1501,19 @@ class _ActivityEvidenceState extends State<_ActivityEvidence> {
                           ),
                   ),
                 ),
+                if (change.intervals.length > 1)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.list_alt_rounded, size: 16),
+                      label: Text('查看 ${change.intervals.length} 条时段明细'),
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (context) => ActivityRunDetails(change),
+                      ),
+                    ),
+                  ),
+              ],
               if (segment.evidence.length > changes.length)
                 Align(
                   alignment: Alignment.centerLeft,
@@ -1521,9 +1535,44 @@ class _ActivityEvidenceState extends State<_ActivityEvidence> {
   }
 }
 
+class ActivityRunDetails extends StatelessWidget {
+  const ActivityRunDetails(this.run, {super.key});
+  final ActivityRun run;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(appDisplayLabel(run.fragment.appDisplayName!)),
+    content: SizedBox(
+      width: 340,
+      child: ListView.builder(
+        shrinkWrap: true,
+        itemCount: run.intervals.length,
+        itemBuilder: (context, index) {
+          final part = run.intervals[index];
+          String clock(DateTime utc) {
+            final time = utc.toLocal();
+            return '${_clock(time)}:${time.second.toString().padLeft(2, '0')}';
+          }
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text('${clock(part.start)} – ${clock(part.end)}'),
+          );
+        },
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('关闭'),
+      ),
+    ],
+  );
+}
+
 class _NarrowEvidenceLine extends StatelessWidget {
   const _NarrowEvidenceLine({required this.change, required this.appPaths});
-  final _EvidenceChange change;
+  final ActivityRun change;
   final Map<String, String> appPaths;
   @override
   Widget build(BuildContext context) => Column(
@@ -1844,42 +1893,7 @@ class _ActivitySegment {
     return '主要使用 ${names.first}，同时涉及 ${names[1]}${extra > 1 ? ' 等 $extra 个应用' : ''}';
   }
 
-  late final List<_EvidenceChange> evidence = _computeEvidence();
-  List<_EvidenceChange> _computeEvidence() {
-    final ordered = fragments.toList()
-      ..sort((a, b) => a.visibleStartUtc.compareTo(b.visibleStartUtc));
-    final changes = <_EvidenceChange>[];
-    for (final fragment in ordered) {
-      final clippedStart = fragment.visibleStartUtc.isAfter(start)
-          ? fragment.visibleStartUtc
-          : start;
-      final clippedEnd = fragment.visibleEndUtc.isBefore(end)
-          ? fragment.visibleEndUtc
-          : end;
-      if (!clippedStart.isBefore(clippedEnd)) continue;
-      final signature = [
-        fragment.state.name,
-        fragment.appDisplayName ?? '',
-        fragment.windowDisplayName ?? '',
-      ].join('|');
-      final previous = changes.isEmpty ? null : changes.last;
-      if (previous != null &&
-          previous.signature == signature &&
-          !clippedStart.isAfter(previous.end.add(const Duration(minutes: 1)))) {
-        changes[changes.length - 1] = previous.copyWith(end: clippedEnd);
-      } else {
-        changes.add(
-          _EvidenceChange(
-            signature: signature,
-            fragment: fragment,
-            start: clippedStart,
-            end: clippedEnd,
-          ),
-        );
-      }
-    }
-    return changes.reversed.toList(growable: false);
-  }
+  late final evidence = ActivityRun.inBucket(fragments, start, end);
 
   static List<_ActivitySegment> group(
     List<FeedFragment> fragments, {
@@ -1893,8 +1907,9 @@ class _ActivitySegment {
       var guard = 0;
       while (guard++ < 10000) {
         final bucketStart = cursor.toUtc();
-        final bucketEnd = cursor.add(bucketSize).toUtc();
         if (!bucketStart.isBefore(fragment.visibleEndUtc)) break;
+        cursor = endOfFeedBucket(cursor, bucketSize);
+        final bucketEnd = cursor.toUtc();
         if (bucketEnd.isAfter(fragment.visibleStartUtc)) {
           final key = bucketStart.microsecondsSinceEpoch;
           final bucket = buckets.putIfAbsent(
@@ -1903,7 +1918,6 @@ class _ActivitySegment {
           );
           bucket.rows.add(fragment);
         }
-        cursor = cursor.add(bucketSize);
       }
     }
     final result = [
@@ -1921,6 +1935,10 @@ class _ActivitySegment {
           previous.isBoundary &&
           segment.isBoundary &&
           previous.state == segment.state &&
+          DateUtils.isSameDay(
+            previous.start.toLocal(),
+            segment.start.toLocal(),
+          ) &&
           previous.start == segment.end) {
         final unique = <String, FeedFragment>{
           for (final fragment in previous.fragments) fragment.key: fragment,
@@ -1937,35 +1955,6 @@ class _ActivitySegment {
     }
     return List.unmodifiable(merged);
   }
-}
-
-class _EvidenceChange {
-  const _EvidenceChange({
-    required this.signature,
-    required this.fragment,
-    required this.start,
-    required this.end,
-  });
-
-  final String signature;
-  final FeedFragment fragment;
-  final DateTime start;
-  final DateTime end;
-
-  Duration get duration => end.difference(start);
-  String get title {
-    final app = fragment.appDisplayName;
-    final window = fragment.windowDisplayName;
-    if (app != null && window != null && window != app) return '$app · $window';
-    return window ?? app ?? _boundaryTitle(fragment.state);
-  }
-
-  _EvidenceChange copyWith({DateTime? end}) => _EvidenceChange(
-    signature: signature,
-    fragment: fragment,
-    start: start,
-    end: end ?? this.end,
-  );
 }
 
 enum _ActivityAction { openData }
