@@ -10,6 +10,7 @@ import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
 import '../memory/recall.dart';
 import '../quick_note/quick_note.dart';
+import '../first_visit/first_visit.dart';
 import '../daily_review/daily_review.dart';
 import '../device_transfer/device_transfer.dart';
 import '../preferences/preferences.dart';
@@ -136,11 +137,20 @@ class MemoryHistory extends ConsumerWidget {
                   const QuickNoteButton(),
                   AskButton(book),
                   const RecallButton(),
-                  PreferencesButton(book),
-                  TransferButton(book),
+                  TextButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => SimpleDialog(title: const Text('管理记忆'), children: [
+                        PreferencesButton(book), TransferButton(book),
+                      ]),
+                    ),
+                    icon: const Icon(Icons.tune),
+                    label: const Text('管理'),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
+              FirstVisit(book),
               ProjectSuggestions(book),
               MemoryDays(book, selection, ref.read(browsingClockProvider)()),
             ],
