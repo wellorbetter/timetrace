@@ -12,6 +12,7 @@ import '../memory/recall.dart';
 import '../quick_note/quick_note.dart';
 import '../first_visit/first_visit.dart';
 import '../project_memory/project_memory.dart';
+import '../people_history/people_history.dart';
 import '../activity_events/activity_events.dart';
 import '../privacy_cleanup/privacy_cleanup.dart';
 import '../review_flow/review_flow.dart';
@@ -148,6 +149,11 @@ class MemoryHistory extends ConsumerWidget {
                   QuickNoteButton(day: selectedDay),
                   AskButton(book),
                   ProjectArchive(book),
+                  TextButton.icon(
+                    onPressed: () => openPeople(context),
+                    icon: const Icon(Icons.people_outline),
+                    label: const Text('人物与记忆'),
+                  ),
                   const RecallButton(),
                   TextButton.icon(
                     onPressed: () => showDialog<void>(
