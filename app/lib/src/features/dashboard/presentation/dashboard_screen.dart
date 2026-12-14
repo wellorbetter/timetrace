@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../browsing/presentation/recap_button.dart';
 import '../../memory/recall.dart';
+import '../../memory/resume_strip.dart';
 import 'widgets/component_workspace.dart';
 import 'dashboard_viewport_budget.dart';
 import 'widgets/diary_heading_content.dart';
@@ -119,6 +120,7 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              const ResumeStrip(),
               if (!hasDataComponent &&
                   (currentStatus && status.refreshing || error != null))
                 _DashboardDataStatus(
