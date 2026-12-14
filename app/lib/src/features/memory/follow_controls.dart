@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../task_actions/task_actions.dart';
 import 'follow_up.dart';
 import 'local_share.dart';
 import 'project_book.dart';
@@ -164,6 +165,7 @@ class FollowControls extends StatelessWidget {
           Text('稍后至 ${step.later!.toLocal().toString().substring(0, 16)}'),
         Wrap(
           children: [
+            TaskAction(step.action),
             TextButton(
               onPressed: () => _edit(context, step),
               child: const Text('修改条件'),
