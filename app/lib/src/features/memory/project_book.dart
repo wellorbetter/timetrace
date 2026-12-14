@@ -53,6 +53,9 @@ class ProjectBook extends ChangeNotifier {
   ProjectBook(this.file) {
     if (file == null || !file!.existsSync()) return;
     final data = jsonDecode(file!.readAsStringSync()) as Map<String, dynamic>;
+    for (final row in (data['links'] as Map? ?? {}).entries) {
+      links[row.key] = List<String>.from(row.value);
+    }
     for (final item in data['moments']) {
       final m = Moment.fromJson(item);
       moments[m.id] = m;
@@ -66,6 +69,13 @@ class ProjectBook extends ChangeNotifier {
     }
   }
   final File? file;
+  final links = <String, List<String>>{};
+  void link(String candidate, Iterable<String> ids) {
+    if (ids.isEmpty) return;
+    links[candidate] = ids.toList();
+    save();
+  }
+
   final moments = <String, Moment>{};
   final aliases = <({String app, String alias, String project})>{};
   Iterable<Moment> get visible => moments.values.where((m) => !m.excluded);
@@ -95,6 +105,7 @@ class ProjectBook extends ChangeNotifier {
       final next = File('${file!.path}.new');
       next.writeAsStringSync(
         jsonEncode({
+          'links': links,
           'moments': moments.values.toList(),
           'aliases': [
             for (final r in aliases)
