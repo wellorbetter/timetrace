@@ -33,6 +33,9 @@ class LocalJev {
   static Candidate offline(SourceText source) {
     final text = source.text.replaceAll(RegExp(r'\s+'), ' ').trim();
     final summary = String.fromCharCodes(text.runes.take(96));
+    if (RegExp('改到|改期|推迟|提前到|改成|延期|改为').hasMatch(text)) {
+      return Candidate(source, summary, Suggestion.update);
+    }
     if (RegExp('不用提醒|不必提醒|别再提醒|不要提醒|取消|不需要了|不去了|不再需要').hasMatch(text)) {
       return Candidate(
         source,
@@ -40,9 +43,6 @@ class LocalJev {
         Suggestion.update,
         owner: Responsibility.cancelled,
       );
-    }
-    if (RegExp('改到|改期|推迟|提前到|改成|延期|改为').hasMatch(text)) {
-      return Candidate(source, summary, Suggestion.update);
     }
     if (RegExp('(?:她|他|对方|别人)(?:会|说|已|答应)|答应(?:帮|替|给)我|帮我拿').hasMatch(text)) {
       return Candidate(
@@ -109,7 +109,10 @@ class LocalJev {
               summary.trim(),
               effective,
               fromModel: true,
-              owner: owner ?? Responsibility.none,
+              owner:
+                  effective == Suggestion.record && owner == Responsibility.self
+                  ? Responsibility.none
+                  : owner ?? Responsibility.none,
               due: when,
             );
           }

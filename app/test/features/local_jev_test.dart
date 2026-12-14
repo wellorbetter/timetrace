@@ -16,6 +16,12 @@ void main() {
     expect((await j.judge(s('新草案')))!.action, Suggestion.record);
     expect(j.calls, 0);
   });
+  test('明确改期保留变更提示，未指明新计划的取消仍然取消', () {
+    final change = LocalJev.offline(s('这周不去了，改到下周'));
+    expect(change.action, Suggestion.update);
+    expect(change.owner, Responsibility.none);
+    expect(LocalJev.offline(s('这周不去了')).owner, Responsibility.cancelled);
+  });
   test('本机模拟模型限制输入和调用数，失败留待核对', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
