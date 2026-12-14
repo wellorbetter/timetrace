@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../browsing/providers/browsing_provider.dart';
 import 'moment_editor.dart';
+import 'follow_controls.dart';
 import 'project_book.dart';
 
 class RecallButton extends ConsumerWidget {
@@ -105,6 +106,7 @@ class _RecallState extends ConsumerState<RecallDialog> {
                                         ),
                                     ],
                                   ),
+                              if (m.project.isNotEmpty) FollowControls(book, m),
                               if (drafts > 0)
                                 Text('曾用于 $drafts 份日记候选。生成文本不作为事实依据。'),
                               Wrap(

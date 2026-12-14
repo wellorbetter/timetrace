@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'follow_up.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -63,6 +64,10 @@ class ProjectBook extends ChangeNotifier {
     for (final item in data['moments']) {
       final m = Moment.fromJson(item);
       moments[m.id] = m;
+    }
+    for (final row in data['steps'] ?? []) {
+      final step = FollowUp.fromJson(row);
+      steps[step.source] = step;
     }
     reviewed.addAll(Map<String, bool>.from(data['reviewed'] ?? {}));
     latest.addAll(Map<String, String>.from(data['latest'] ?? {}));
@@ -165,7 +170,15 @@ class ProjectBook extends ChangeNotifier {
     super.dispose();
   }
 
+  final steps = <String, FollowUp>{};
+
+  bool eligible(FollowUp step, DateTime now) =>
+      steps[step.source] == step &&
+      moments[step.source]?.excluded == false &&
+      step.due(now);
+
   void forget(String id) {
+    steps.remove(id);
     final old = moments.remove(id);
     if (old != null) _invalidate(old.project);
     // Candidate links contain only timestamps. A missing target is shown as unavailable.
@@ -175,6 +188,7 @@ class ProjectBook extends ChangeNotifier {
   void put(Moment m) {
     final old = moments[m.id];
     if (old != null) _invalidate(old.project);
+    if (m.excluded || old?.project != m.project) steps.remove(m.id);
     _invalidate(m.project);
     moments[m.id] = m;
     save();
@@ -186,6 +200,7 @@ class ProjectBook extends ChangeNotifier {
       final next = File('${file!.path}.new');
       next.writeAsStringSync(
         jsonEncode({
+          'steps': steps.values.toList(),
           'reviewed': reviewed,
           'latest': latest,
           'repeated': repeated.toList(),
