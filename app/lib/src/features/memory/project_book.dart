@@ -81,6 +81,8 @@ class ProjectBook extends ChangeNotifier {
       final step = FollowUp.fromJson(row);
       steps[step.source] = step;
     }
+    goals.addAll(Map<String, String>.from(data['goals'] ?? {}));
+    ignored.addAll(List<String>.from(data['ignored'] ?? []));
     preferences.addAll(Map<String, String>.from(data['preferences'] ?? {}));
     reviewed.addAll(Map<String, bool>.from(data['reviewed'] ?? {}));
     latest.addAll(Map<String, String>.from(data['latest'] ?? {}));
@@ -145,6 +147,8 @@ class ProjectBook extends ChangeNotifier {
   final dirty = <String>{};
   final latest = <String, String>{};
   final repeated = <String>{};
+  final goals = <String, String>{};
+  final ignored = <String>{};
   final preferences = <String, String>{};
   final reviewed = <String, bool>{};
   Timer? _idle;
@@ -201,6 +205,7 @@ class ProjectBook extends ChangeNotifier {
     for (final step in steps.values) {
       if (step.evidenceId == id) step.clearEvidence();
     }
+    ignored.remove(id);
     sources.remove(id);
     final old = moments.remove(id);
     if (old != null) _invalidate(old.project);
@@ -236,6 +241,8 @@ class ProjectBook extends ChangeNotifier {
       next.writeAsStringSync(
         jsonEncode({
           'steps': steps.values.toList(),
+          'goals': goals,
+          'ignored': ignored.toList(),
           'preferences': preferences,
           'reviewed': reviewed,
           'latest': latest,

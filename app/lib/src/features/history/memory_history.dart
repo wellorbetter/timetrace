@@ -11,6 +11,7 @@ import '../memory/project_book.dart';
 import '../memory/recall.dart';
 import '../quick_note/quick_note.dart';
 import '../first_visit/first_visit.dart';
+import '../project_memory/project_memory.dart';
 import '../activity_events/activity_events.dart';
 import '../privacy_cleanup/privacy_cleanup.dart';
 import '../review_flow/review_flow.dart';
@@ -146,6 +147,7 @@ class MemoryHistory extends ConsumerWidget {
                     ),
                   QuickNoteButton(day: selectedDay),
                   AskButton(book),
+                  ProjectArchive(book),
                   const RecallButton(),
                   TextButton.icon(
                     onPressed: () => showDialog<void>(
@@ -161,6 +163,7 @@ class MemoryHistory extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               FirstVisit(book),
+              if (selection.range == DateRange.today) ProjectMemory(book,now),
               ActivityEvents(book),
               ProjectSuggestions(book),
               MemoryDays(book, selection, ref.read(browsingClockProvider)()),
