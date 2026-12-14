@@ -25,6 +25,25 @@ class FollowUp {
   final String id, source;
   String action;
   String? evidenceId;
+  String? pairing;
+  String? sharedSummary;
+  bool canFinish = false;
+  void share(String summary, {required bool writable}) {
+    final random = Random.secure();
+    pairing = List.generate(
+      24,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    sharedSummary = summary;
+    canFinish = writable;
+  }
+
+  void unlink() {
+    pairing = null;
+    sharedSummary = null;
+    canFinish = false;
+  }
+
   ProgressPhase? phase;
   void clearEvidence() {
     evidenceId = null;
@@ -48,12 +67,20 @@ class FollowUp {
       action = row['action'],
       trigger = Trigger.values.byName(row['trigger']),
       until = DateTime.parse(row['until']) {
+    pairing = row['pairing'];
+    sharedSummary = row['summary'];
+    canFinish = row['canFinish'] ?? false;
     evidenceId = row['evidenceId'];
     if (row['phase'] != null) phase = ProgressPhase.values.byName(row['phase']);
     status = FollowStatus.values.byName(row['state']);
     if (row['later'] != null) later = DateTime.parse(row['later']);
   }
   Map<String, dynamic> toJson() => {
+    if (pairing != null) ...{
+      'pairing': pairing,
+      'summary': sharedSummary,
+      'canFinish': canFinish,
+    },
     'phase': phase?.name,
     'evidenceId': evidenceId,
     'id': id,

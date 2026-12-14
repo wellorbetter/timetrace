@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'follow_up.dart';
+import 'local_share.dart';
 import 'project_book.dart';
 
 class FollowControls extends StatelessWidget {
@@ -52,7 +53,7 @@ class FollowControls extends StatelessWidget {
                         firstDate: now,
                         lastDate: DateTime(now.year + 10),
                       );
-                      if (date != null && context.mounted)
+                      if (date != null && context.mounted) {
                         set(
                           () => until = DateTime(
                             date.year,
@@ -60,6 +61,7 @@ class FollowControls extends StatelessWidget {
                             date.day + 1,
                           ),
                         );
+                      }
                     },
                     child: Text('截止到 ${until.toString().substring(0, 16)}'),
                   ),
@@ -90,7 +92,8 @@ class FollowControls extends StatelessWidget {
                           ..trigger = condition
                           ..until = until
                           ..later = null
-                          ..clearEvidence();
+                          ..clearEvidence()
+                          ..unlink();
                       }
                       book.save();
                       Navigator.pop(context);
@@ -110,22 +113,32 @@ class FollowControls extends StatelessWidget {
     if (step == null ||
         step.status != FollowStatus.active ||
         !step.until.isAfter(now)) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: () => _edit(context, null),
-          icon: const Icon(Icons.add_task_rounded),
-          label: Text(
-            step == null
-                ? '建议跟进 · 确认后生效'
-                : '${step.status == FollowStatus.done ? "已完成" : "已停止"} · 重新跟进',
+      return Wrap(
+        children: [
+          if (step != null && step.pairing != null)
+            TextButton(
+              onPressed: () {
+                step.unlink();
+                book.save();
+              },
+              child: const Text('撤销本机共享'),
+            ),
+          TextButton.icon(
+            onPressed: () => _edit(context, null),
+            icon: const Icon(Icons.add_task_rounded),
+            label: Text(
+              step == null
+                  ? '建议跟进 · 确认后生效'
+                  : '${step.status == FollowStatus.done ? "已完成" : "已停止"} · 重新跟进',
+            ),
           ),
-        ),
+        ],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        ShareAction(book, step),
         if (step.phase != null) Text(step.phase!.label),
         Text('下一步 · ${step.action}'),
         Text(
