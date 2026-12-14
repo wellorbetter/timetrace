@@ -14,6 +14,7 @@ import '../dashboard/providers/dashboard_provider.dart'
 import '../memory/event_diary.dart';
 import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
+import '../quick_note/quick_note.dart';
 
 String dayKey(DateTime day) => day.toLocal().toString().substring(0, 10);
 
@@ -195,13 +196,14 @@ class DailyReview extends ConsumerWidget {
                             minute: minutes % 60,
                           ),
                         );
-                        if (context.mounted && time != null)
+                        if (context.mounted && time != null) {
                           clock.save(
                             ReviewTime(
                               minutes: time.hour * 60 + time.minute,
                               handled: policy.handled,
                             ),
                           );
+                        }
                       },
                       child: Text(
                         '每天 ${TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context)} · 修改时间',

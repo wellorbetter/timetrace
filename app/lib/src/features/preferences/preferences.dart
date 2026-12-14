@@ -6,12 +6,14 @@ Iterable<String> preferenceAnswers(ProjectBook book, String query) sync* {
       .replaceAll(RegExp('我的|我|有哪些|什么|偏好|常用项目|是|的|[?？ ]'), '')
       .toLowerCase();
   for (final entry in book.preferences.entries) {
-    if (entry.key.toLowerCase().contains(key))
+    if (entry.key.toLowerCase().contains(key)) {
       yield '${entry.key} · ${entry.value}';
+    }
   }
   for (final name in book.repeated) {
-    if (book.reviewed[name] == true && name.toLowerCase().contains(key))
+    if (book.reviewed[name] == true && name.toLowerCase().contains(key)) {
       yield '常用项目 · $name';
+    }
   }
 }
 

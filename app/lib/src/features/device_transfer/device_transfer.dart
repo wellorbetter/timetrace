@@ -22,8 +22,9 @@ List<Moment> parseNotes(String text) {
   if (data is! Map ||
       data.length != 2 ||
       data['v'] != 1 ||
-      data['notes'] is! List)
+      data['notes'] is! List) {
     throw invalid;
+  }
   final notes = <String, Moment>{};
   for (final row in data['notes']) {
     if (row is! Map ||
@@ -31,14 +32,16 @@ List<Moment> parseNotes(String text) {
         row['at'] is! String ||
         row['project'] is! String ||
         row['note'] is! String ||
-        row['decision'] is! bool)
+        row['decision'] is! bool) {
       throw invalid;
+    }
     final date = DateTime.parse(row['at']);
     final project = row['project'] as String, note = row['note'] as String;
     if (date.toUtc().toIso8601String() != row['at'] ||
         note.trim().isEmpty ||
-        (row['decision'] && project.trim().isEmpty))
+        (row['decision'] && project.trim().isEmpty)) {
       throw invalid;
+    }
     final m = Moment.quick(
       date,
       project: project,
@@ -57,12 +60,14 @@ enum TransferState { fresh, unchanged, protected, conflict }
 TransferState compareNote(ProjectBook book, Moment m) {
   final old = book.moments[m.id];
   if (old == null) return TransferState.fresh;
-  if (old.excluded || book.steps.containsKey(old.id))
+  if (old.excluded || book.steps.containsKey(old.id)) {
     return TransferState.protected;
+  }
   if (old.note == m.note &&
       old.project == m.project &&
-      old.decision == m.decision)
+      old.decision == m.decision) {
     return TransferState.unchanged;
+  }
   return TransferState.conflict;
 }
 

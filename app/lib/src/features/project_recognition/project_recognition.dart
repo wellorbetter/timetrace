@@ -13,15 +13,19 @@ Iterable<Moment> suggestions(
   if (book.aliases.isEmpty) return;
   for (final row in rows) {
     final app = row.appDisplayName, title = row.windowDisplayName;
-    if (row.state != AccountingStateDto.active || app == null || title == null)
+    if (row.state != AccountingStateDto.active ||
+        app == null ||
+        title == null) {
       continue;
+    }
     final project = book.match(app, title);
     if (project == null) continue;
     final start = row.visibleStartUtc, end = row.visibleEndUtc;
     if (book.moments.values.any(
       (m) => !m.isNote && m.start.isBefore(end) && m.end.isAfter(start),
-    ))
+    )) {
       continue;
+    }
     yield Moment(start, end, app, project, '');
   }
 }

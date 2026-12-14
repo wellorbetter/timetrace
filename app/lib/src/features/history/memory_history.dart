@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../browsing/models/browsing_state.dart';
 import '../browsing/presentation/date_range_control.dart';
 import '../browsing/providers/accounting_snapshot_provider.dart';
 import '../browsing/providers/browsing_provider.dart';
@@ -10,6 +9,7 @@ import '../memory/follow_controls.dart';
 import '../memory/moment_editor.dart';
 import '../memory/project_book.dart';
 import '../memory/recall.dart';
+import '../quick_note/quick_note.dart';
 import '../daily_review/daily_review.dart';
 import '../device_transfer/device_transfer.dart';
 import '../preferences/preferences.dart';
@@ -34,27 +34,66 @@ class HistorySwitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(historyLayerProvider);
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      children: [
-        for (final layer in HistoryLayer.values)
-          ChoiceChip(
-            key: ValueKey(layer),
-            showCheckmark: false,
-            avatar: Icon(
-              layer == HistoryLayer.apps
-                  ? Icons.apps_rounded
-                  : Icons.auto_stories_outlined,
-              size: 17,
-            ),
-            selected: current == layer,
-            label: Text(layer == HistoryLayer.apps ? '应用' : '记忆'),
-            onSelected: (_) =>
-                ref.read(historyLayerProvider.notifier).select(layer),
-          ),
-        TextButton.icon(onPressed:()=>openDailyReview(context,ref),icon:const Icon(Icons.today_outlined,size:18),label:const Text('每日回顾')),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth < MediaQuery.textScalerOf(context).scale(312);
+        return Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final layer in HistoryLayer.values)
+              if (compact)
+                IconButton(
+                  key: ValueKey(layer),
+                  tooltip: layer == HistoryLayer.apps ? '应用' : '记忆',
+                  isSelected: current == layer,
+                  style: current == layer
+                      ? IconButton.styleFrom(
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.secondaryContainer,
+                        )
+                      : null,
+                  icon: Icon(
+                    layer == HistoryLayer.apps
+                        ? Icons.apps_rounded
+                        : Icons.auto_stories_outlined,
+                  ),
+                  onPressed: () =>
+                      ref.read(historyLayerProvider.notifier).select(layer),
+                )
+              else
+                ChoiceChip(
+                  key: ValueKey(layer),
+                  showCheckmark: false,
+                  avatar: Icon(
+                    layer == HistoryLayer.apps
+                        ? Icons.apps_rounded
+                        : Icons.auto_stories_outlined,
+                    size: 17,
+                  ),
+                  selected: current == layer,
+                  label: Text(layer == HistoryLayer.apps ? '应用' : '记忆'),
+                  onSelected: (_) =>
+                      ref.read(historyLayerProvider.notifier).select(layer),
+                ),
+            if (compact)
+              IconButton(
+                tooltip: '每日回顾',
+                onPressed: () => openDailyReview(context, ref),
+                icon: const Icon(Icons.today_outlined),
+              )
+            else
+              TextButton.icon(
+                onPressed: () => openDailyReview(context, ref),
+                icon: const Icon(Icons.today_outlined, size: 18),
+                label: const Text('每日回顾'),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -87,11 +126,18 @@ class MemoryHistory extends ConsumerWidget {
                     onDay: controller.selectDay,
                     onRange: controller.select,
                   ),
+                ],
+              ),
+              const Divider(height: 24),
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
                   const QuickNoteButton(),
-                  const RecallButton(),
-                  TransferButton(book),
-                  PreferencesButton(book),
                   AskButton(book),
+                  const RecallButton(),
+                  PreferencesButton(book),
+                  TransferButton(book),
                 ],
               ),
               const SizedBox(height: 12),

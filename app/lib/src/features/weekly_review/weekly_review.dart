@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'event_diary.dart';
-import 'follow_up.dart';
-import 'moment_editor.dart';
-import 'project_book.dart';
+import '../memory/event_diary.dart';
+import '../memory/follow_up.dart';
+import '../memory/moment_editor.dart';
+import '../memory/project_book.dart';
 
 class ProjectWeek {
   ProjectWeek(this.name);

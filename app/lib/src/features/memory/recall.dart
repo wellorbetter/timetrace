@@ -4,8 +4,9 @@ import '../browsing/providers/browsing_provider.dart';
 import 'moment_editor.dart';
 import 'follow_controls.dart';
 import 'project_book.dart';
-import 'weekly_review.dart';
-import 'follow_center.dart';
+import '../quick_note/quick_note.dart';
+import '../weekly_review/weekly_review.dart';
+import '../follow_center/follow_center.dart';
 
 class RecallButton extends ConsumerWidget {
   const RecallButton({super.key});

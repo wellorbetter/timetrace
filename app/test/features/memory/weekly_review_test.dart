@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timetrace_app/src/features/memory/follow_up.dart';
 import 'package:timetrace_app/src/features/memory/project_book.dart';
-import 'package:timetrace_app/src/features/memory/weekly_review.dart';
+import 'package:timetrace_app/src/features/weekly_review/weekly_review.dart';
 
 void main() {
   test(

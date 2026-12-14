@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timetrace_app/src/features/memory/event_diary.dart';
-import 'package:timetrace_app/src/features/memory/moment_editor.dart';
+import 'package:timetrace_app/src/features/quick_note/quick_note.dart';
 import 'package:timetrace_app/src/features/memory/project_book.dart';
 
 void main() {

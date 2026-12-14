@@ -3,25 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../feed/domain/activity_run.dart';
 import 'project_book.dart';
 
-class QuickNoteButton extends ConsumerWidget {
-  const QuickNoteButton({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => IconButton(
-    tooltip: '随手记一句',
-    icon: const Icon(Icons.note_add_outlined),
-    onPressed: () async {
-      final book = ref.read(projectBookProvider);
-      final seed = Moment.quick(DateTime.now().toUtc());
-      await editMoment(context, book, seed);
-      if (context.mounted && book.moments.containsKey(seed.id)) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('已保存，可在「项目与决定」中找回。')));
-      }
-    },
-  );
-}
-
 class NoteAction extends ConsumerWidget {
   const NoteAction(this.run, {super.key});
   final ActivityRun run;

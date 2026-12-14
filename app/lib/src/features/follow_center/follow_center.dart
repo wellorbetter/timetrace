@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'background_access.dart';
-import 'follow_controls.dart';
-import 'follow_up.dart';
-import 'project_book.dart';
+import '../memory/background_access.dart';
+import '../memory/follow_controls.dart';
+import '../memory/follow_up.dart';
+import '../memory/project_book.dart';
 
 enum FollowGroup {
   open('跟进中'),

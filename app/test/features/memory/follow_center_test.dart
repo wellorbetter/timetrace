@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timetrace_app/src/features/memory/background_access.dart';
-import 'package:timetrace_app/src/features/memory/follow_center.dart';
+import 'package:timetrace_app/src/features/follow_center/follow_center.dart';
 import 'package:timetrace_app/src/features/memory/follow_up.dart';
 import 'package:timetrace_app/src/features/memory/project_book.dart';
 

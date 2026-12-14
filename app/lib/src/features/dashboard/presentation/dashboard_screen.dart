@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../browsing/presentation/recap_button.dart';
 import '../../memory/recall.dart';
-import '../../memory/moment_editor.dart';
+import '../../quick_note/quick_note.dart';
 import '../../memory/resume_strip.dart';
 import 'widgets/component_workspace.dart';
 import 'dashboard_viewport_budget.dart';
