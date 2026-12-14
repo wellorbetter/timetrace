@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../browsing/models/browsing_state.dart';
+import '../browsing/presentation/date_range_control.dart';
+import '../browsing/providers/accounting_snapshot_provider.dart';
+import '../browsing/providers/browsing_provider.dart';
+import '../memory/event_diary.dart';
+import '../memory/follow_controls.dart';
+import '../memory/moment_editor.dart';
+import '../memory/project_book.dart';
+import '../memory/recall.dart';
+
+enum HistoryLayer { apps, memory }
+
+final historyLayerProvider =
+    NotifierProvider<HistoryLayerNotifier, HistoryLayer>(
+      HistoryLayerNotifier.new,
+    );
+
+class HistoryLayerNotifier extends Notifier<HistoryLayer> {
+  @override
+  HistoryLayer build() => HistoryLayer.apps;
+  void select(HistoryLayer layer) => state = layer;
+}
+
+class HistorySwitch extends ConsumerWidget {
+  const HistorySwitch({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(historyLayerProvider);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        for (final layer in HistoryLayer.values)
+          ChoiceChip(
+            key: ValueKey(layer),
+            showCheckmark: false,
+            avatar: Icon(
+              layer == HistoryLayer.apps
+                  ? Icons.apps_rounded
+                  : Icons.auto_stories_outlined,
+              size: 17,
+            ),
+            selected: current == layer,
+            label: Text(layer == HistoryLayer.apps ? '应用' : '记忆'),
+            onSelected: (_) =>
+                ref.read(historyLayerProvider.notifier).select(layer),
+          ),
+      ],
+    );
+  }
+}
+
+class MemoryHistory extends ConsumerWidget {
+  const MemoryHistory({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selection = ref.watch(dashboardRangeProvider);
+    final controller = ref.read(dashboardRangeProvider.notifier);
+    final book = ref.watch(projectBookProvider);
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: ListView(
+            key: const PageStorageKey('memory-history'),
+            padding: const EdgeInsets.all(16),
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const HistorySwitch(),
+                  DateRangeControl(
+                    selection: selection,
+                    onDay: controller.selectDay,
+                    onRange: controller.select,
+                  ),
+                  const QuickNoteButton(),
+                  const RecallButton(),
+                ],
+              ),
+              const SizedBox(height: 12),
+              MemoryDays(book, selection, ref.read(browsingClockProvider)()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MemoryDays extends StatelessWidget {
+  const MemoryDays(this.book, this.selection, this.now, {super.key});
+  final ProjectBook book;
+  final DateRangeSelection selection;
+  final DateTime now;
+  @override
+  Widget build(BuildContext context) {
+    final range = accountingQueryFor(selection, now);
+    final start = DateTime.parse(range.startUtc),
+        end = DateTime.parse(range.endUtc);
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: book,
+      builder: (context, _) {
+        final rows = EventDiary(book, start, end).rows.reversed;
+        if (rows.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: Text('这段时间还没有记忆。可以随手记一句，或在应用活动上标注项目。')),
+          );
+        }
+        final days = <String, List<Moment>>{};
+        for (final row in rows) {
+          final date = (row.start.isBefore(start) ? start : row.start)
+              .toLocal();
+          (days[date.toString().substring(0, 10)] ??= []).add(row);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final day in days.entries) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  '${day.key}　·　${day.value.length} 条',
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              for (final row in day.value)
+                Card(
+                  key: ValueKey(row.id),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                row.project.isEmpty ? '未归类' : row.project,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: '查看或修改来源',
+                              onPressed: () => editMoment(context, book, row),
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          '${row.stamp} · ${row.isNote ? "随手记" : row.app}${row.decision ? " · 明确决定" : ""}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        if (row.note.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: SelectableText(row.note),
+                          ),
+                        if (row.project.isNotEmpty) FollowControls(book, row),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}

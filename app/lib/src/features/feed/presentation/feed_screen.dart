@@ -24,6 +24,7 @@ import '../../dashboard/providers/dashboard_provider.dart';
 import '../providers/feed_preferences_provider.dart';
 import '../domain/activity_run.dart';
 import '../../memory/moment_editor.dart';
+import '../../history/memory_history.dart';
 
 /// Finite seek ceiling; null rejects invalid geometry before scheduling work.
 /// log2(span / .5) is computed without doubling a potentially maximal double.
@@ -385,6 +386,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(historyLayerProvider) == HistoryLayer.memory) {
+      return const MemoryHistory();
+    }
     final projection = ref.watch(feedProjectionProvider);
     final diagnostics = ref.read(feedDiagnosticsProvider);
     diagnostics?.call(FeedDiagnosticEvent.build);
@@ -899,6 +903,7 @@ class _FeedHeader extends StatelessWidget {
             runSpacing: MaterialTokens.spaceSm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              const HistorySwitch(),
               if (projection.browsing.filter != const FeedFilter())
                 MaterialActionButton(
                   child: Text(
@@ -920,8 +925,8 @@ String _feedRangeLabel(DateRangeSelection selection) {
   final day = selection.effectiveDay;
   final end = '${day.month} 月 ${day.day} 日';
   return switch (selection.range) {
-    DateRange.week => '近 7 天 · $end',
-    DateRange.month => '近 30 天 · $end',
+    DateRange.week => '本周 · $end',
+    DateRange.month => '本月 · $end',
     _ => '$end · 星期${'一二三四五六日'[day.weekday - 1]}',
   };
 }
