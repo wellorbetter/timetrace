@@ -20,6 +20,12 @@ bash eval/memory/run.sh ../amadeus-desktop --working-prompts --compare ../baseli
 
 不读取真实用户库、聊天或屏幕，不连接外部模型或安装服务，不提交运行日志。
 
+## 离线查看和联测
+
+在浏览器中打开 [view.html](view.html)，选择 `--report` 生成的 JSON 文件。可按编号、分组和结果筛选。使用 `--compare` 时可筛选修复或新增失败。查看器仅在当前页面读取，不上传也不保存文件。
+
+默认命令还会运行两项独立联测，分别覆盖人物查询和配对事项。两项都使用提交归档中的真实客户端以及合成资料，失败会终止运行，不并入 50 项得分。另可在应用目录执行 `flutter test --no-pub test/features/memory/decision_flow_test.dart`，验证搜索、修正、确认跟进和完成。参见[模块总览和成本估算](../../docs/memory/README.md)。
+
 ## 维护
 
 以本机命令运行固定数据集和真实产品代码。分别报告离线结果、模拟模型协议和可选的本地模型效果。验证评分器能识别错误。

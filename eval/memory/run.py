@@ -74,9 +74,9 @@ def main():
         app = root / "app"
         paired = app / "test" / "paired"
         refs = {
-            "trace": snapshot(TRACE, ["app"], root, root),
+            "trace": snapshot(TRACE, ["app", "mobile/src/test/resources/fixture.json"], root, root),
             "assistant": snapshot(options.assistant, ["lib/agent_harness", "lib/people_recall",
-                "lib/agent_policy", "lib/work_mode", "assets/prompts"], paired, root),
+                "lib/agent_policy", "lib/work_mode", "lib/services/shared_step.dart", "assets/prompts"], paired, root),
         }
         digest = hashlib.sha256()
         for src, dst in [(TRACE / "app", app), (options.assistant, paired)]:
@@ -87,11 +87,16 @@ def main():
                 digest.update(resource.read_bytes())
         (app / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
         shutil.copyfile(HERE / "probe.dart", app / "test" / "memory_probe_test.dart")
+        tests = ["test/memory_probe_test.dart"]
         if options.local_model:
             (app / "enable-local-model").touch()
+        else:
+            for name in ["paired_step_test.dart", "people_pair_test.dart"]:
+                shutil.copyfile(HERE / name, app / "test" / name)
+                tests.append("test/" + name)
         env = dict(os.environ, CI="true", FLUTTER_SUPPRESS_ANALYTICS="true",
                    LOCALAPPDATA=str(root / "synthetic"))
-        for command in [["pub", "get", "--offline"], ["test", "--no-pub", "-r", "expanded", "test/memory_probe_test.dart"]]:
+        for command in [["pub", "get", "--offline"], ["test", "--no-pub", "-r", "expanded", *tests]]:
             result = subprocess.run([flutter, *command], cwd=app, env=env, capture_output=True)
             if result.returncode:
                 print("Flutter step failed:", command[0], "Check offline dependencies and compatible revisions.", file=sys.stderr)
