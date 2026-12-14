@@ -94,6 +94,27 @@ class ProjectBook extends ChangeNotifier {
     return hits.length == 1 ? hits.single : null;
   }
 
+  List<Moment> search(String query) {
+    final term = query.trim().toLowerCase();
+    return visible
+        .where(
+          (m) => [
+            m.project,
+            m.note,
+            m.app,
+            m.stamp,
+          ].any((value) => value.toLowerCase().contains(term)),
+        )
+        .toList()
+      ..sort((a, b) => b.start.compareTo(a.start));
+  }
+
+  void forget(String id) {
+    moments.remove(id);
+    // Candidate links contain only timestamps. A missing target is shown as unavailable.
+    save();
+  }
+
   void put(Moment m) {
     moments[m.id] = m;
     save();
