@@ -21,6 +21,10 @@
 
 [解析](export_parser.dart) 仅将选中的字节转换成有来源的文本，[批次存储](import_book.dart) 负责事务、查重和撤销。[初始化界面](memory_import.dart) 负责文件选择、预览和用户确认，同时保留原有导入接口。
 
+## 工作和生活
+
+可在导入或核对时选择工作，默认归为生活。工作模式仅控制提醒，查询时需要明确范围。参见[分类和提醒说明](../work_mode/README.md)。
+
 ## 测试
 
 在 app 目录运行 `flutter test --no-pub test/features/memory_import_test.dart`。只使用程序生成的合成样本，真实应用版本与地区格式另验。

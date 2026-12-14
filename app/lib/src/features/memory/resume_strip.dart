@@ -46,7 +46,7 @@ class _ResumeState extends ConsumerState<ResumeStrip> {
           final now = DateTime.now();
           final active = book.steps.values
               .where(
-                (s) => s.status == FollowStatus.active && s.until.isAfter(now),
+                (s) => book.mayPrompt(s) && s.status == FollowStatus.active && s.until.isAfter(now),
               )
               .toList();
           if (active.isEmpty) return const SizedBox.shrink();
@@ -61,7 +61,7 @@ class _ResumeState extends ConsumerState<ResumeStrip> {
           });
           final projects = book.visible
               .map((m) => m.project)
-              .where((p) => p.isNotEmpty)
+              .where((p) => p.isNotEmpty && (book.workMode || !book.workProjects.contains(p)))
               .toSet();
           final current = book.aliases.isEmpty
               ? null
@@ -81,7 +81,8 @@ class _ResumeState extends ConsumerState<ResumeStrip> {
                   current.windowDisplayName ?? '',
                 )
               : null;
-          final selected = projects.contains(manual) ? manual : auto;
+          final selected = projects.contains(manual) ? manual :
+              (!book.workMode && book.workProjects.contains(auto) ? null : auto);
           final rows = resumeProject(book, selected, now);
           return ConstrainedBox(
             constraints: BoxConstraints(

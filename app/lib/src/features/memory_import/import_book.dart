@@ -15,7 +15,7 @@ class ImportBook {
       (batch: row['batch'] as int, count: row['n'] as int),
   ];
 
-  int commit(int target, Iterable<SourceText> records) {
+  int commit(int target, Iterable<SourceText> records, {bool work = false}) {
     final db = vault.db;
     final stamp = DateTime.now().microsecondsSinceEpoch;
     var count = 0;
@@ -31,7 +31,7 @@ class ImportBook {
         final summary = String.fromCharCodes(
           item.text.replaceAll(RegExp(r'\s+'), ' ').runes.take(96),
         );
-        vault.save(target, item, summary);
+        vault.save(target, item, summary, work: work);
         db.execute('INSERT INTO imports(event,batch) VALUES(?,?)', [
           db.lastInsertRowId,
           stamp,

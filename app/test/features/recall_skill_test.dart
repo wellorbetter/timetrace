@@ -19,6 +19,7 @@ void main() {
       String query = '',
       bool history = false,
       int? before,
+      String scope = "personal",
     }) async {
       final process = await Process.start(
         Platform.isWindows ? 'python' : 'python3',
@@ -33,6 +34,7 @@ void main() {
             'event': event,
             'query': query,
             'history': history,
+            'scope': scope,
             'before': ?before,
           }),
         ),
@@ -107,6 +109,31 @@ void main() {
     expect(
       (await ask('DELETE FROM people', person: p))['error'],
       'invalid_request',
+    );
+    db.save(
+      q,
+      SourceText('mockwork', 'Mock', at, '虚构工作记录'),
+      '模拟核对',
+      work: true,
+    );
+    final workId = db.timeline(q, work: true).single['id'];
+    expect((await ask('find_events', person: q))['rows'], isEmpty);
+    expect(
+      (await ask('get_evidence', person: q, event: workId))['rows'],
+      isEmpty,
+    );
+    expect(
+      (await ask('find_events', person: q, scope: 'work'))['rows'].single['id'],
+      workId,
+    );
+    expect(
+      (await ask(
+        'get_evidence',
+        person: q,
+        event: workId,
+        scope: 'work',
+      ))['rows'].single['raw'],
+      '虚构工作记录',
     );
     db.allowQueries(false);
     expect(

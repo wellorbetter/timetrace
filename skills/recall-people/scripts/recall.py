@@ -26,14 +26,18 @@ def query(db, request):
         raise ValueError()
     if operation == "profile":
         return db.execute("SELECT * FROM recall_people WHERE id=?", (person,))
+    scope = request.get("scope", "personal")
+    if scope not in ("personal", "work"):
+        raise ValueError()
+    work = int(scope == "work")
     if operation == "get_evidence":
         event = request.get("event")
         if type(event) is not int:
             raise ValueError()
         return db.execute(
             "SELECT id,person,at,app,substr(raw,1,4000) AS raw,"
-            "length(raw)>4000 AS truncated,historical FROM recall_events "
-            "WHERE person=? AND id=?", (person, event)
+            "length(raw)>4000 AS truncated,historical FROM recall_scoped "
+            "WHERE person=? AND id=? AND work=?", (person, event, work)
         )
     if operation not in ("find_events", "list_commitments"):
         raise ValueError()
@@ -41,9 +45,9 @@ def query(db, request):
     if type(after) is not int or type(before) is not int or after >= before:
         raise ValueError()
     sql = ("SELECT id,person,at,app,summary,task,done,historical,prior AS replaces "
-           "FROM recall_events LEFT JOIN revisions ON updated=id "
-           "WHERE person=? AND at>=? AND at<?")
-    params = [person, after, before]
+           "FROM recall_scoped LEFT JOIN revisions ON updated=id "
+           "WHERE person=? AND work=? AND at>=? AND at<?")
+    params = [person, work, after, before]
     if operation == "list_commitments":
         sql += " AND task=1 AND done=0 AND historical=0"
     elif request.get("history") is not True:

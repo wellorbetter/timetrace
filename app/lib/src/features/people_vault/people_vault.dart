@@ -40,6 +40,12 @@ class PeopleVault {
         updated INTEGER PRIMARY KEY REFERENCES events ON DELETE CASCADE,
         prior INTEGER UNIQUE NOT NULL REFERENCES events ON DELETE CASCADE
       );
+      CREATE TABLE IF NOT EXISTS work_events(
+        event INTEGER PRIMARY KEY REFERENCES events ON DELETE CASCADE
+      );
+      CREATE VIEW IF NOT EXISTS scoped_events AS SELECT e.*,
+        EXISTS(SELECT 1 FROM work_events w WHERE w.event=e.id) AS work FROM events e;
+      CREATE VIEW IF NOT EXISTS recall_scoped AS SELECT * FROM scoped_events WHERE (SELECT enabled FROM settings)=1;
       CREATE INDEX IF NOT EXISTS timeline ON events(person,at DESC);
       CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(summary,raw,tokenize='trigram');
       CREATE TRIGGER IF NOT EXISTS index_event AFTER INSERT ON events BEGIN
@@ -92,6 +98,7 @@ class PeopleVault {
     SourceText source,
     String summary, {
     bool task = false,
+    bool work = false,
     int? replaces,
   }) {
     if (source.text.trim().isEmpty || summary.trim().isEmpty) {
@@ -113,10 +120,12 @@ class PeopleVault {
         ],
       );
       final inserted = db.updatedRows > 0;
+      if (inserted && work) setWork(db.lastInsertRowId, true);
       if (inserted && replaces != null) {
         db.execute(
-          'UPDATE events SET historical=1 WHERE id=? AND person=? AND historical=0 AND id<>?',
-          [replaces, person, db.lastInsertRowId],
+          '''UPDATE events SET historical=1 WHERE id=? AND person=? AND historical=0 AND id<>?
+             AND id IN (SELECT id FROM scoped_events WHERE work=?)''',
+          [replaces, person, db.lastInsertRowId, work],
         );
         if (db.updatedRows != 1) {
           throw StateError('Select a current event for this person');
@@ -134,23 +143,46 @@ class PeopleVault {
     }
   }
 
+  void setWork(int id, bool work) => db.execute(
+    work
+        ? 'INSERT OR IGNORE INTO work_events(event) VALUES(?)'
+        : 'DELETE FROM work_events WHERE event=?',
+    [id],
+  );
+
+  List<Row> workReview(DateTime now) {
+    final day = now.toLocal();
+    final start = DateTime(day.year, day.month, day.day - 6);
+    return db.select(
+      """SELECT e.*,p.name,CASE WHEN task=0 THEN '进展记录'
+      WHEN done=1 THEN '已完成' ELSE '仍需跟进' END AS section
+      FROM scoped_events e JOIN people p ON p.id=e.person
+      WHERE work=1 AND historical=0 AND ((at>=? AND at<=?) OR (task=1 AND done=0))
+      ORDER BY at DESC,e.id DESC""",
+      [start.millisecondsSinceEpoch, now.millisecondsSinceEpoch],
+    );
+  }
+
   List<Row> timeline(
     int person, {
     String query = '',
     bool pending = false,
+    bool? work,
     bool history = true,
   }) {
     final term = query.trim();
     final long = term.runes.length >= 3;
     return db.select(
-      """SELECT events.*, revisions.prior AS replaces FROM events
-      LEFT JOIN revisions ON revisions.updated=events.id WHERE person=?
+      """SELECT e.*, revisions.prior AS replaces FROM scoped_events e
+      LEFT JOIN revisions ON revisions.updated=e.id WHERE person=?
+      ${work == null ? '' : 'AND work=?'}
       ${pending ? 'AND task=1 AND done=0' : ''}
       ${pending || !history ? 'AND historical=0' : ''}
       ${long ? 'AND id IN (SELECT rowid FROM words WHERE words MATCH ?)' : 'AND (instr(summary,?) OR instr(raw,?))'}
       ORDER BY at DESC,id DESC LIMIT 100""",
       [
         person,
+        ?work,
         if (long) '"${term.replaceAll('"', '""')}"' else ...[term, term],
       ],
     );

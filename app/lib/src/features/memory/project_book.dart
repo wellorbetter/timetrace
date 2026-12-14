@@ -65,6 +65,7 @@ class Moment {
 
 class ProjectBook extends ChangeNotifier {
   ProjectBook(this.file) {
+    workMode = _workSwitch?.existsSync() ?? false;
     if (file == null || !file!.existsSync()) return;
     final data = jsonDecode(file!.readAsStringSync()) as Map<String, dynamic>;
     for (final row in (data['links'] as Map? ?? {}).entries) {
@@ -81,6 +82,7 @@ class ProjectBook extends ChangeNotifier {
       final step = FollowUp.fromJson(row);
       steps[step.source] = step;
     }
+    workProjects.addAll(List<String>.from(data['workProjects'] ?? []));
     goals.addAll(Map<String, String>.from(data['goals'] ?? {}));
     ignored.addAll(List<String>.from(data['ignored'] ?? []));
     preferences.addAll(Map<String, String>.from(data['preferences'] ?? {}));
@@ -100,6 +102,29 @@ class ProjectBook extends ChangeNotifier {
     }
   }
   final File? file;
+  File? get _workSwitch=>file==null?null:File('${file!.parent.path}/work-mode.enabled');
+  bool workMode=false;
+  final workProjects=<String>{};
+
+  void setWorkMode(bool enabled){
+    final flag=_workSwitch;
+    if(enabled){
+      flag?.createSync(recursive:true);
+    }else if(flag!=null && flag.existsSync()){
+      flag.deleteSync();
+    }
+    workMode=enabled;
+    notifyListeners();
+  }
+
+  void setWorkProject(String name,bool work){
+    if(work){workProjects.add(name);}else{workProjects.remove(name);}
+    save();
+  }
+
+  bool mayPrompt(FollowUp step)=>workMode ||
+    (!workProjects.contains(moments[step.source]?.project) && !workProjects.contains(moments[step.evidenceId]?.project));
+
   final links = <String, List<String>>{};
   void link(String candidate, Iterable<String> ids) {
     if (ids.isEmpty) return;
@@ -197,6 +222,7 @@ class ProjectBook extends ChangeNotifier {
 
   bool eligible(FollowUp step, DateTime now) =>
       steps[step.source] == step &&
+      mayPrompt(step) &&
       moments[step.source]?.excluded == false &&
       step.due(now);
 
@@ -240,6 +266,7 @@ class ProjectBook extends ChangeNotifier {
       final next = File('${file!.path}.new');
       next.writeAsStringSync(
         jsonEncode({
+          'workProjects':workProjects.toList(),
           'steps': steps.values.toList(),
           'goals': goals,
           'ignored': ignored.toList(),

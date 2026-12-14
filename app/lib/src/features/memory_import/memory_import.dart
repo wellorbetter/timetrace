@@ -20,7 +20,13 @@ Future<List<Uint8List>?> _pick(ExportKind kind) async {
 }
 
 class MemoryImport extends StatefulWidget {
-  const MemoryImport(this.vault, {super.key, this.pick = _pick});
+  const MemoryImport(
+    this.vault, {
+    super.key,
+    this.pick = _pick,
+    this.onImported,
+  });
+  final ValueChanged<bool>? onImported;
   final PeopleVault vault;
   final Future<List<Uint8List>?> Function(ExportKind) pick;
   @override
@@ -34,6 +40,7 @@ class _MemoryImportState extends State<MemoryImport> {
   final search = TextEditingController();
   bool busy = false;
   int target = 0;
+  bool work = false;
   String status = '文件只读取一次，不保留路径。请先导出，再选择对应格式。';
 
   @override
@@ -223,6 +230,13 @@ class _MemoryImportState extends State<MemoryImport> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: work,
+                        onChanged: (value) => setState(() => work = value!),
+                        title: const Text('作为工作记录导入'),
+                      ),
                       if (widget.vault.settings['enabled'] == 1)
                         const Text('已开启本机查询，导入内容也可被授权助手读取。'),
                       Row(
@@ -257,12 +271,14 @@ class _MemoryImportState extends State<MemoryImport> {
                                     final n = book.commit(
                                       target,
                                       selected.map((k) => previews[k]!),
+                                      work: work,
                                     );
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text('已导入 $n 条，可在初始化记忆中撤销'),
                                       ),
                                     );
+                                    widget.onImported?.call(work);
                                     Navigator.pop(context, target);
                                   },
                             child: Text('确认导入 ${selected.length} 条'),

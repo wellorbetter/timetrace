@@ -13,6 +13,7 @@ import '../quick_note/quick_note.dart';
 import '../first_visit/first_visit.dart';
 import '../project_memory/project_memory.dart';
 import '../people_history/people_history.dart';
+import '../work_mode/work_mode.dart';
 import '../activity_events/activity_events.dart';
 import '../privacy_cleanup/privacy_cleanup.dart';
 import '../review_flow/review_flow.dart';
@@ -149,6 +150,7 @@ class MemoryHistory extends ConsumerWidget {
                   QuickNoteButton(day: selectedDay),
                   AskButton(book),
                   ProjectArchive(book),
+                  WorkModeButton(book),
                   TextButton.icon(
                     onPressed: () => openPeople(context),
                     icon: const Icon(Icons.people_outline),

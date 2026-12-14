@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../people_vault/people_vault.dart';
 import '../local_jev/local_jev.dart';
 import '../memory_import/memory_import.dart';
+import '../work_mode/work_mode.dart';
 import '../screen_sources/screen_sources.dart';
 
 Future<void> openPeople(BuildContext context, {bool initialize = false}) async {
@@ -38,7 +39,7 @@ class _PeopleHistoryState extends State<PeopleHistory> {
   final judge = LocalJev();
   ScreenSession? session;
   Timer? timer;
-  bool model = false, openOnly = false;
+  bool model = false, openOnly = false, work = false;
   int? chosen;
   String filter = '';
   final search = TextEditingController();
@@ -55,9 +56,11 @@ class _PeopleHistoryState extends State<PeopleHistory> {
 
   Future<void> openImport() async {
     if (session != null) setState(stop);
-    final target = await Navigator.of(
-      context,
-    ).push<int>(MaterialPageRoute(builder: (_) => MemoryImport(v)));
+    final target = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => MemoryImport(v, onImported: (value) => work = value),
+      ),
+    );
     if (!mounted) return;
     setState(() {
       if (target != null) {
@@ -168,12 +171,15 @@ class _PeopleHistoryState extends State<PeopleHistory> {
     int? id = c.source.app == '手记' ? chosen : null;
     int? replaces;
     bool task = c.action == Suggestion.remind;
+    bool forWork = work;
     var summary = c.summary;
     final save = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) {
-          final previous = id == null ? [] : v.timeline(id!, history: false);
+          final previous = id == null
+              ? []
+              : v.timeline(id!, history: false, work: forWork);
           return AlertDialog(
             title: const Text('核对记忆'),
             content: SizedBox(
@@ -209,6 +215,15 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                       maxLines: null,
                       decoration: const InputDecoration(labelText: '摘要'),
                       onChanged: (s) => refresh(() => summary = s.trim()),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('工作记录'),
+                      value: forWork,
+                      onChanged: (value) => refresh(() {
+                        forWork = value!;
+                        replaces = null;
+                      }),
                     ),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
@@ -255,11 +270,19 @@ class _PeopleHistoryState extends State<PeopleHistory> {
       ),
     );
     if (!mounted || save != true) return;
-    if (!v.save(id!, c.source, summary, task: task, replaces: replaces)) {
+    if (!v.save(
+      id!,
+      c.source,
+      summary,
+      task: task,
+      replaces: replaces,
+      work: forWork,
+    )) {
       message('该来源已经保存');
     }
     setState(() {
       chosen = id;
+      work = forWork;
       pending.remove(c);
       search.clear();
       filter = '';
@@ -352,7 +375,7 @@ class _PeopleHistoryState extends State<PeopleHistory> {
     final me = v.settings;
     final rows = p == null
         ? []
-        : v.timeline(chosen!, query: filter, pending: openOnly);
+        : v.timeline(chosen!, query: filter, pending: openOnly, work: work);
     return Scaffold(
       appBar: AppBar(title: const Text('人物与记忆')),
       body: Align(
@@ -458,6 +481,32 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                   ),
               ],
               const Divider(height: 28),
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('生活')),
+                      ButtonSegment(value: true, label: Text('工作')),
+                    ],
+                    selected: {work},
+                    onSelectionChanged: (s) => setState(() {
+                      work = s.single;
+                      search.clear();
+                      filter = '';
+                      openOnly = false;
+                    }),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => WorkReview(v),
+                    ),
+                    child: const Text('工作小结'),
+                  ),
+                ],
+              ),
               if (people.isEmpty) const Text('新建人物后，可以按人整理原文、约定和变化。'),
               Wrap(
                 spacing: 8,
@@ -545,6 +594,11 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                     children: [
                       if (e['replaces'] != null) Text('替代事件 #${e["replaces"]}'),
                       SelectableText(e['raw']),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => v.setWork(e['id'], !work)),
+                        child: Text(work ? '移到生活' : '移到工作'),
+                      ),
                       Wrap(
                         children: [
                           if (e['task'] == 1 &&

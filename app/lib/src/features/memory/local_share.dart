@@ -56,6 +56,7 @@ class LocalShare {
     final now = DateTime.now();
     if (step == null ||
         request.headers['origin'] != null ||
+        !book.mayPrompt(step) ||
         step.pairing == null ||
         request.headers['x-follow-key']?.join(',') != step.pairing ||
         book.moments[step.source]?.excluded != false ||

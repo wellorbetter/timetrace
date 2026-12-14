@@ -20,6 +20,10 @@
 
 从[初始化记忆](../memory_import/README.md)批量预览导出材料或撤销选定批次。进入导入页会停止新的屏幕订阅，返回后可重新开启。
 
+## 工作和生活
+
+可在导入或核对时选择工作，默认归为生活。工作模式仅控制提醒，查询时需要明确范围。参见[分类和提醒说明](../work_mode/README.md)。
+
 ## 测试
 
 在 Flutter 项目目录运行 `flutter test --no-pub test/features/people_history_test.dart`。仅用合成样本，实际设备和外部运行时另验。
