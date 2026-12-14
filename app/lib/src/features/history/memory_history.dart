@@ -11,6 +11,7 @@ import '../memory/project_book.dart';
 import '../memory/recall.dart';
 import '../quick_note/quick_note.dart';
 import '../first_visit/first_visit.dart';
+import '../review_flow/review_flow.dart';
 import '../daily_review/daily_review.dart';
 import '../device_transfer/device_transfer.dart';
 import '../preferences/preferences.dart';
@@ -105,6 +106,8 @@ class MemoryHistory extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selection = ref.watch(dashboardRangeProvider);
     final controller = ref.read(dashboardRangeProvider.notifier);
+    final now = ref.read(browsingClockProvider)();
+    final selectedDay = selectedReviewDay(selection, now);
     final book = ref.watch(projectBookProvider);
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -134,7 +137,12 @@ class MemoryHistory extends ConsumerWidget {
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const QuickNoteButton(),
+                  if (selectedDay != null && dayKey(selectedDay) != dayKey(now))
+                    TextButton(
+                      onPressed: () => showDialog<void>(context: context, builder: (_) => DailyReview(selectedDay)),
+                      child: const Text('回顾当天'),
+                    ),
+                  QuickNoteButton(day: selectedDay),
                   AskButton(book),
                   const RecallButton(),
                   TextButton.icon(

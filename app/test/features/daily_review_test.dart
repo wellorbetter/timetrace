@@ -71,6 +71,11 @@ void main() {
       await t.pumpAndSettle();
       await mount();
       expect(find.text('回顾今天'), findsOneWidget);
+      await t.tap(find.text('回顾今天'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('关闭'));
+      await t.pumpAndSettle();
+      expect(find.text('回顾今天'), findsOneWidget);
       await t.tap(find.byTooltip('今天跳过'));
       await t.pumpAndSettle();
       await mount();

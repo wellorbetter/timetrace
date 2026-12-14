@@ -19,14 +19,17 @@ import '../quick_note/quick_note.dart';
 String dayKey(DateTime day) => day.toLocal().toString().substring(0, 10);
 
 class ReviewTime {
-  const ReviewTime({this.minutes, this.handled});
+  const ReviewTime({this.minutes, this.handled, this.deferred});
   final int? minutes;
+  final DateTime? deferred;
   final String? handled;
   bool due(DateTime now) =>
       minutes != null &&
       handled != dayKey(now) &&
+      !(deferred?.isAfter(now) ?? false) &&
       now.hour * 60 + now.minute >= minutes!;
   DateTime nextChange(DateTime now) {
+    if (deferred?.isAfter(now) ?? false) return deferred!;
     final today = DateTime(now.year, now.month, now.day, 0, minutes ?? 0);
     return today.isAfter(now) && handled != dayKey(now)
         ? today
@@ -48,6 +51,7 @@ class ReviewClock extends Notifier<ReviewTime> {
           ? minutes
           : null,
       handled: prefs['dailyReviewHandled'] as String?,
+      deferred: DateTime.tryParse(prefs['dailyReviewDeferred'] as String? ?? ''),
     );
   }
 
@@ -56,7 +60,18 @@ class ReviewClock extends Notifier<ReviewTime> {
     ref.read(uiPreferencesControllerProvider.notifier).patch('dailyReview', {
       'dailyReviewMinutes': next.minutes,
       'dailyReviewHandled': next.handled,
+      'dailyReviewDeferred': next.deferred?.toIso8601String(),
     });
+  }
+
+  void snooze(DateTime now) {
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final later = now.add(const Duration(minutes: 15));
+    if (later.isBefore(tomorrow)) {
+      save(ReviewTime(minutes: state.minutes, deferred: later));
+    } else {
+      skip(now);
+    }
   }
 
   void skip(DateTime now) =>
@@ -117,6 +132,11 @@ class _InvitationState extends ConsumerState<DailyInvitation>
             child: const Text('回顾今天'),
           ),
           IconButton(
+            tooltip: '十五分钟后提醒',
+            onPressed: () => ref.read(reviewTimeProvider.notifier).snooze(ref.read(browsingClockProvider)()),
+            icon: const Icon(Icons.snooze),
+          ),
+          IconButton(
             tooltip: '今天跳过',
             onPressed: () => ref.read(reviewTimeProvider.notifier).skip(now),
             icon: const Icon(Icons.close_rounded),
@@ -129,8 +149,6 @@ class _InvitationState extends ConsumerState<DailyInvitation>
 
 Future<void> openDailyReview(BuildContext context, WidgetRef ref) async {
   final now = ref.read(browsingClockProvider)();
-  final policy = ref.read(reviewTimeProvider);
-  if (policy.due(now)) ref.read(reviewTimeProvider.notifier).skip(now);
   await showDialog<void>(context: context, builder: (_) => DailyReview(now));
 }
 
@@ -160,6 +178,7 @@ class DailyReview extends ConsumerWidget {
     final start = DateTime(day.year, day.month, day.day);
     final end = DateTime(day.year, day.month, day.day + 1);
     final minutes = policy.minutes;
+    final today = dayKey(day) == dayKey(ref.read(browsingClockProvider)());
     return ListenableBuilder(
       listenable: book,
       builder: (context, _) {
@@ -174,7 +193,7 @@ class DailyReview extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SwitchListTile(
+                  if (today) SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('每日邀请我回顾'),
                     subtitle: const Text('仅在应用内提示，不自动发送或写入日记。'),
@@ -186,7 +205,7 @@ class DailyReview extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (minutes != null)
+                  if (today && minutes != null)
                     TextButton(
                       onPressed: () async {
                         final time = await showTimePicker(
@@ -228,9 +247,9 @@ class DailyReview extends ConsumerWidget {
                       onTap: () => editMoment(context, book, m),
                     ),
                   if (events.rows.isEmpty) const Text('还没有补充。留下一句今天的决定吧。'),
-                  const Align(
+                  Align(
                     alignment: Alignment.centerLeft,
-                    child: QuickNoteButton(),
+                    child: QuickNoteButton(day: day),
                   ),
                 ],
               ),
@@ -258,7 +277,7 @@ class DailyReview extends ConsumerWidget {
                             content: content,
                           );
                       book.link(candidate.id, events.rows.map((m) => m.id));
-                      clock.skip(day);
+                      if (today) clock.skip(day);
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('已放入日记候选，确认后再保存为日记。')),
