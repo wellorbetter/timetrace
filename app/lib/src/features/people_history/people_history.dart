@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../people_vault/people_vault.dart';
+import '../people_trail/people_trail.dart';
 import '../local_jev/local_jev.dart';
 import '../memory_import/memory_import.dart';
 import '../work_mode/work_mode.dart';
@@ -645,6 +646,21 @@ class _PeopleHistoryState extends State<PeopleHistory> {
                         },
                       ),
                     ],
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.timeline),
+                    label: const Text('人物脉络'),
+                    onPressed: () {
+                      final id = chosen!;
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => PeopleTrail(v, id, work: work),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 TextField(
