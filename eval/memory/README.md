@@ -26,6 +26,8 @@ bash eval/memory/run.sh ../amadeus-desktop --working-prompts --compare ../baseli
 
 默认命令还会运行两项独立联测，分别覆盖人物查询和配对事项。两项都使用提交归档中的真实客户端以及合成资料，失败会终止运行，不并入 50 项得分。另可在应用目录执行 `flutter test --no-pub test/features/memory/decision_flow_test.dart`，验证搜索、修正、确认跟进和完成。参见[模块总览和成本估算](../../docs/memory/README.md)。
 
+在应用目录执行 `flutter test --no-pub test/features/browsing/presentation/recap_button_test.dart` 可单独检查日记候选交互。该组使用模拟请求，覆盖展开候选后滚回顶部再次整理，结果与 50 项评测分开记录。
+
 ## 维护
 
 以本机命令运行固定数据集和真实产品代码。分别报告离线结果、模拟模型协议和可选的本地模型效果。验证评分器能识别错误。

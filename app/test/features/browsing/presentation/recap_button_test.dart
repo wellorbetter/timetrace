@@ -321,6 +321,8 @@ Future<void> _mount(
 // All widget waits are bounded; pending progress animations never settle.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  // Scrolling back from an expanded candidate changes the button hit position.
+  await tester.pump();
   await tester.tap(finder);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 250));
