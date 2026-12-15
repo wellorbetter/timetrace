@@ -25,6 +25,18 @@ void main() {
       decision: true,
     ),
   ];
+  test(
+    'handset diary is appended locally, without adding it to the outline',
+    () {
+      const input =
+          '{"version":1,"id":"demo-route","at":1893456000000,"text":"虚构公园"}';
+      expect(appendHandsetNote('原稿', input), contains('虚构公园'));
+      expect(appendHandsetNote('原稿', input), startsWith('原稿'));
+      expect(abstractOutline(rows), isNot(contains('虚构公园')));
+      expect(() => appendHandsetNote('原稿', '{}'), throwsFormatException);
+    },
+  );
+
   test('private prose never enters the model outline', () {
     expect(localStory(rows), contains('Keep originals'));
     expect(
