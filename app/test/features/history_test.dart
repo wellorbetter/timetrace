@@ -53,7 +53,7 @@ void main() {
         ),
       );
       expect(find.text('Application records'), findsOneWidget);
-      await t.tap(find.text('记忆'));
+      await t.tap(find.byKey(const ValueKey(HistoryLayer.memory)));
       await t.pumpAndSettle();
       expect(find.text('First'), findsOneWidget);
       expect(find.text('Old'), findsNothing);
@@ -61,7 +61,7 @@ void main() {
       b.forget(note.id);
       await t.pumpAndSettle();
       expect(find.textContaining('还没有记忆'), findsOneWidget);
-      await t.tap(find.text('应用'));
+      await t.tap(find.byKey(const ValueKey(HistoryLayer.apps)));
       await t.pumpAndSettle();
       expect(find.text('Application records'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
