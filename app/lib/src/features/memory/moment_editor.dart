@@ -15,28 +15,71 @@ class NoteAction extends ConsumerWidget {
       listenable: book,
       builder: (context, _) {
         final suggestion = book.match(app, title);
-        final seed = Moment(run.start, run.end, app, suggestion ?? '', '');
-        final saved = book.moments[seed.id];
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+        // A display bucket clips a run. Keep saved intervals and their IDs intact.
+        final saved =
+            book.moments.values
+                .where(
+                  (m) =>
+                      m.app == app &&
+                      m.start.isBefore(m.end) &&
+                      m.start.isBefore(run.end) &&
+                      m.end.isAfter(run.start),
+                )
+                .toList()
+              ..sort((a, b) => a.start.compareTo(b.start));
+        final parts = <Moment>[];
+        var cursor = run.start;
+        void gap(DateTime until) {
+          if (cursor.isBefore(until)) {
+            parts.add(Moment(cursor, until, app, suggestion ?? '', ''));
+          }
+        }
+
+        for (final mark in saved) {
+          gap(mark.start);
+          parts.add(mark);
+          if (mark.end.isAfter(cursor)) cursor = mark.end;
+        }
+        gap(run.end);
+
+        Widget button(Moment part) {
+          final existing = book.moments[part.id];
+          if (existing != null && existing.app != app) {
+            return const Text('时段与其他应用的标注重叠');
+          }
+          final label = existing == null
+              ? (suggestion == null ? '标注项目' : '别名匹配 · $suggestion')
+              : part.excluded
+              ? '已排除 · 修改'
+              : '${part.project} · ${part.note}';
+          return TextButton.icon(
             icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-            label: Text(
-              saved == null
-                  ? (suggestion == null ? '标注项目' : '别名匹配 · $suggestion')
-                  : saved.excluded
-                  ? '已排除 · 修改'
-                  : '${saved.project} · ${saved.note}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            label: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (parts.length > 1 ||
+                    part.start != run.start ||
+                    part.end != run.end)
+                  Text(
+                    '${part.start.toLocal().toString().substring(11, 19)} – ${part.end.toLocal().toString().substring(11, 19)}',
+                  ),
+                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              ],
             ),
             onPressed: () => editMoment(
               context,
               book,
-              saved ?? seed,
-              matched: saved == null && suggestion != null,
+              part,
+              matched: existing == null && suggestion != null,
             ),
-          ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [for (final part in parts) button(part)],
         );
       },
     );
