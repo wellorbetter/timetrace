@@ -11,3 +11,5 @@
 ## 测试
 
 在 Flutter 项目目录运行 `flutter test --no-pub test/features/diary_writer_test.dart`。界面、真实硬件和外部模型须单独验收。
+
+「加入足迹或手机手记」复用手记的 JSON 解析器，原稿中附加来源日期和手选文字。AI 提纲仍仅从原有活动的匿名字段构造。详见[手机端足迹](../../../../../mobile/FOOTPRINTS.md)。

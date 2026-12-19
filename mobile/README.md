@@ -23,3 +23,7 @@
 ## 测试
 
 在仓库根目录运行 `gradle -p mobile testDebugUnitTest assembleDebug`。仅用合成样本，实际设备和外部运行时另验。
+
+## [足迹与日记](FOOTPRINTS.md)
+
+可从启动器打开「TimeTrace 足迹」，按需记录行程。分享接收入口仍独立工作，无需定位权限。

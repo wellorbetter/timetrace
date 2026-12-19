@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import '../screen_sources/screen_sources.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../browsing/providers/ai_connection_provider.dart';
@@ -30,6 +33,12 @@ String abstractOutline(List<Moment> rows) {
   ].join('\n');
 }
 
+String appendHandsetNote(String draft, String source) {
+  final note = readShare(source);
+  final day = note.at.toLocal().toString().substring(0, 10);
+  return '$draft\n\n手机手记 · $day\n${note.text}'.trim();
+}
+
 class DiaryWriter extends ConsumerStatefulWidget {
   const DiaryWriter(this.rows, {super.key});
   final List<Moment> rows;
@@ -45,6 +54,23 @@ class _WriterState extends ConsumerState<DiaryWriter> {
   void dispose() {
     draft.dispose();
     super.dispose();
+  }
+
+  Future<void> importNote() async {
+    final selection = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    final path = selection?.files.single.path;
+    if (path == null || !mounted) return;
+    try {
+      final content = await File(path).readAsString();
+      if (!mounted) return;
+      draft.text = appendHandsetNote(draft.text, content);
+      setState(() => notice = '已加入本地原稿，请核对日期和内容。');
+    } on Exception {
+      if (mounted) setState(() => notice = '无法读取手记，请选择手机导出的 JSON 文件。');
+    }
   }
 
   Future<void> generate() async {
@@ -108,6 +134,11 @@ class _WriterState extends ConsumerState<DiaryWriter> {
               minLines: 5,
               maxLines: 12,
               onChanged: (_) => setState(() {}),
+            ),
+            TextButton.icon(
+              onPressed: busy ? null : importNote,
+              icon: const Icon(Icons.route_outlined),
+              label: const Text('加入足迹或手机手记'),
             ),
             if (busy) const LinearProgressIndicator(),
             if (notice != null) Text(notice!),
