@@ -13,6 +13,8 @@ import '../../dashboard/domain/dashboard_state.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
 import '../domain/diary_candidate.dart';
 import '../domain/local_recap.dart';
+import '../../memory/event_diary.dart';
+import '../../memory/project_book.dart';
 import '../providers/ai_connection_provider.dart';
 import '../providers/diary_generation_provider.dart';
 
@@ -29,7 +31,8 @@ class _RecapButtonState extends ConsumerState<RecapButton> {
     final start = state.requestedStartUtc;
     final end = state.requestedEndUtc;
     final date = calFmt(DateTime.parse(start).toLocal());
-    final summary = aiDiaryFacts(state);
+    final events = EventDiary(ref.read(projectBookProvider), DateTime.parse(start), DateTime.parse(end));
+    final summary = events.forAi(aiDiaryFacts(state));
     final capture = MaterialOverlayCapture.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -51,6 +54,10 @@ class _RecapButtonState extends ConsumerState<RecapButton> {
                 '发送应用名称、使用时长、最多 48 个有活动小时的时间分布和缺失记录提示。不发送窗口标题、日记或原始记录。调用将消耗你的 API 额度。',
               ),
               const SizedBox(height: MaterialTokens.spaceMd),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 144),
+                child: SingleChildScrollView(child: SelectableText(summary)),
+              ),
               Wrap(
                 spacing: MaterialTokens.spaceSm,
                 children: [
@@ -168,7 +175,9 @@ class _RecapButtonState extends ConsumerState<RecapButton> {
                               TextButton(
                                 key: const Key('recap_generate_local'),
                                 onPressed: () {
-                                  ref
+                                  final book = ref.read(projectBookProvider);
+                                  final events = EventDiary(book, DateTime.parse(state.requestedStartUtc), DateTime.parse(state.requestedEndUtc));
+                                  final created = ref
                                       .read(diaryCandidatesProvider.notifier)
                                       .add(
                                         source: DiaryCandidateSource.local,
@@ -179,8 +188,9 @@ class _RecapButtonState extends ConsumerState<RecapButton> {
                                             state.requestedStartUtc,
                                           ).toLocal(),
                                         ),
-                                        content: programmaticDiary(state),
+                                        content: events.compose(programmaticDiary(state)),
                                       );
+                                  book.link(created.id, events.rows.map((m) => m.id));
                                 },
                                 child: const Text('本地整理'),
                               ),
@@ -351,6 +361,15 @@ class _RecapButtonState extends ConsumerState<RecapButton> {
                               styleSheet: markdownStyle,
                               sizedImageBuilder: (_) => const SizedBox.shrink(),
                             ),
+                            CandidateActions(ref.watch(projectBookProvider), candidate, (content) {
+                              final book = ref.read(projectBookProvider);
+                              final copy = ref.read(diaryCandidatesProvider.notifier).add(
+                                source: candidate.source, startUtc: candidate.startUtc,
+                                endUtc: candidate.endUtc, saveDate: candidate.saveDate,
+                                content: content,
+                              );
+                              book.link(copy.id, book.links[candidate.id] ?? []);
+                            }),
                             FilledButton.tonal(
                               key: ValueKey(
                                 'recap_candidate_save_${candidate.id}',

@@ -29,6 +29,8 @@ import 'package:timetrace_app/src/features/dashboard/providers/diary_entry_metad
 import 'package:timetrace_app/src/features/calendar/providers/calendar_data_provider.dart';
 import 'package:timetrace_app/src/features/browsing/providers/accounting_snapshot_provider.dart';
 import 'package:timetrace_app/src/features/browsing/providers/browsing_provider.dart';
+import 'package:timetrace_app/src/features/memory/project_book.dart';
+import 'package:timetrace_app/src/features/history/memory_history.dart';
 import 'package:timetrace_app/src/features/browsing/providers/diary_generation_provider.dart';
 import 'package:timetrace_app/src/features/browsing/providers/ai_connection_provider.dart';
 import 'package:timetrace_app/src/features/browsing/data/diary_candidate_repository.dart';
@@ -253,6 +255,11 @@ class _Fixture {
         diaryDraftTagsStoreProvider.overrideWithValue(
           MemoryDiaryDraftTagsStore(),
         ),
+        projectBookProvider.overrideWith((ref) {
+          final book = ProjectBook(null);
+          ref.onDispose(book.dispose);
+          return book;
+        }),
         apiProvider.overrideWithValue(api),
         browsingProvider.overrideWith(() => browsing),
         uiPreferencesBackendProvider.overrideWithValue(backend),
@@ -403,6 +410,32 @@ class _MixedHeightApi extends _SyntheticApi {
 }
 
 void main() {
+  testWidgets('history keeps the application filter and selected day across layers', (tester) async {
+    final f = _Fixture(rows: 3);
+    addTearDown(f.close);
+    final yesterday = f.now.subtract(const Duration(days: 1));
+    final book = f.container.read(projectBookProvider);
+    book.put(Moment.quick(yesterday, note: 'Previous day'));
+    book.put(Moment.quick(f.now, note: 'Current day'));
+    await _mountRouter(tester, f, size: const Size(1100, 800));
+    await f.browsing.selectDay(yesterday);
+    const filter = FeedFilter(appId: 'synthetic-public');
+    await f.browsing.setFilter(filter);
+    await tester.pumpAndSettle();
+    final range = f.container.read(browsingProvider).range;
+    await tester.tap(find.byKey(const ValueKey(HistoryLayer.memory)));
+    await tester.pumpAndSettle();
+    expect(find.text('Previous day'), findsOneWidget);
+    expect(find.text('Current day'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey(HistoryLayer.apps)));
+    await tester.pumpAndSettle();
+    expect(f.container.read(browsingProvider).range, range);
+    expect(f.container.read(browsingProvider).filter, filter);
+    expect(find.byKey(const Key('feed_header_actions')), findsOneWidget);
+    expect(f.paid, 0);
+    expect(f.api.forbidden, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
   for (final width in [280.0,720.0,1100.0]) {
     for (final scale in [1.0,2.0]) {
       for (final alignment in FeedToolbarAlignment.values) {

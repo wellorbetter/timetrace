@@ -48,6 +48,8 @@ dependencies:
   lunar: ^1.7.8
   flutter_markdown: ^0.7.7+1
   ffi: ^2.2.0
+  sqlite3: ^3.6.0
+  crypto: ^3.0.7
   win32: ^5.15.0
 
 dev_dependencies:
@@ -84,6 +86,7 @@ flutter:
   assets:
     - assets/icon.ico
     - assets/icon_preview.png
+    - assets/prompts/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

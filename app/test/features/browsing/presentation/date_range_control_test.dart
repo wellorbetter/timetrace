@@ -106,8 +106,8 @@ void main() {
   const presets = <DateRange, String>{
     DateRange.today: '今天',
     DateRange.yesterday: '昨天',
-    DateRange.week: '近 7 天',
-    DateRange.month: '近 30 天',
+    DateRange.week: '本周',
+    DateRange.month: '本月',
   };
 
   Widget harness({

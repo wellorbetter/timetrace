@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../memory/background_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/material/material.dart';
@@ -116,6 +117,7 @@ class _AiConnectionSettingsState extends ConsumerState<AiConnectionSettings> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const BackgroundSettings(),
           LayoutBuilder(
             builder: (context, constraints) => Row(
               crossAxisAlignment: CrossAxisAlignment.center,

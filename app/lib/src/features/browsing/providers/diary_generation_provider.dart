@@ -315,6 +315,23 @@ class DiaryCandidatesNotifier extends Notifier<DiaryCandidates> {
     return candidate;
   }
 
+  Future<bool> eraseDrafts(Set<String> ids) async {
+    final store = ref.read(diaryCandidateRepositoryProvider);
+    if (store is! FileDiaryCandidateRepository || state.loading || state.loadError != null) return false;
+    final receipts = ref.read(diarySaveProvider);
+    for (final id in ids) {
+      final item = state.items[id];
+      if (receipts[id]?.saving == true ||
+          (item != null && (!item.persisted || !{CandidatePublishStatus.ready, CandidatePublishStatus.saved}.contains(item.publishStatus)))) return false;
+    }
+    await store.erase(ids);
+    final remaining = {...state.items}..removeWhere((id, _) => ids.contains(id));
+    state = state.copyWith(items: Map.unmodifiable(remaining));
+    ref.read(diarySaveProvider.notifier).forgetReceipts(ids);
+    if (ids.contains(ref.read(diaryGenerationProvider).candidateId)) ref.invalidate(diaryGenerationProvider);
+    return true;
+  }
+
   Future<bool> persist(String id) async {
     final candidate = state.items[id];
     if (candidate == null) return false;
@@ -369,6 +386,9 @@ final diarySaveProvider =
 
 class DiarySaveNotifier extends Notifier<Map<Object, DiarySaveReceipt>> {
   final Set<String> _busy = {};
+  void forgetReceipts(Set<String> ids) {
+    state = Map.unmodifiable({...state}..removeWhere((id, _) => ids.contains(id)));
+  }
   @override
   Map<Object, DiarySaveReceipt> build() => const {};
 

@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+  /><title>TimeTrace · 端上判断与模型成本</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #16352e;
+      background: #f3f5ef;
+      font:
+        16px/1.64 -apple-system,
+        BlinkMacSystemFont,
+        "PingFang SC",
+        sans-serif;
+    }
+    main {
+      max-width: 1050px;
+      margin: auto;
+      padding: 42px 24px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-size: clamp(27px, 4.5vw, 46px);
+      letter-spacing: -1.3px;
+      line-height: 1.25;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    p,
+    small {
+      color: #4c675e;
+    }
+    small {
+      display: block;
+      font-size: 13px;
+    }
+    .k {
+      font:
+        600 12px ui-monospace,
+        monospace;
+      color: #27705a;
+      letter-spacing: 2px;
+      margin-bottom: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 20px;
+      margin: 24px 0;
+    }
+    section {
+      background: white;
+      border-radius: 19px;
+      padding: 25px;
+      border: 1px solid #dce5db;
+      min-width: 0;
+    }
+    label {
+      display: grid;
+      grid-template-columns: 1fr 96px;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    input {
+      width: 100%;
+      padding: 8px 9px;
+      border-radius: 7px;
+      font:
+        600 15px ui-monospace,
+        monospace;
+      border: 1px solid #cad8d1;
+      color: #174936;
+      background: #fafcf9;
+    }
+    input:focus {
+      outline: 2px solid #57ac88;
+    }
+    input:invalid {
+      border-color: #c86140;
+    }
+    button {
+      padding: 9px 14px;
+      background: #eaf4ee;
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+      color: #174936;
+      font-weight: 600;
+    }
+    button:hover {
+      background: #cde7d7;
+    }
+    hr {
+      border: 0;
+      border-bottom: 1px solid #e3e9e3;
+      margin: 19px 0;
+    }
+    .tally {
+      background: #143f35;
+      color: white;
+      padding: 22px;
+      border-radius: 14px;
+      margin: 16px 0 21px;
+    }
+    .tally strong {
+      display: block;
+      font:
+        600 39px/1.4 ui-monospace,
+        monospace;
+      overflow-wrap: anywhere;
+    }
+    .tally small {
+      color: #d8eadf;
+    }
+    .line {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      margin-top: 17px;
+      font-size: 15px;
+    }
+    b {
+      font-variant-numeric: tabular-nums;
+    }
+    .track {
+      border-radius: 10px;
+      background: #e3ebe4;
+      height: 11px;
+      overflow: hidden;
+      margin: 5px 0 14px;
+    }
+    .track i {
+      display: block;
+      background: #27916f;
+      height: 100%;
+      border-radius: 10px;
+      min-width: 0;
+    }
+    .highlight {
+      font-weight: 600;
+      color: #174936;
+    }
+    a {
+      color: #0b7052;
+    }
+    li + li {
+      margin-top: 10px;
+    }
+    ol {
+      padding-left: 22px;
+    }
+    footer {
+      font-size: 13px;
+      color: #556960;
+      margin-top: 20px;
+    }
+    .note {
+      background: #fcf1e1;
+      color: #794621;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+    }
+    @media (max-width: 730px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      main {
+        padding: 20px 12px;
+      }
+      section {
+        padding: 19px;
+      }
+    }
+  </style>
+  <main>
+    <div class="k">TIMETRACE　/　LOCAL MEMORY LAB</div>
+    <h1>一天的屏幕变化，需要几次云端判断？</h1>
+    <p>
+      调整输入框中的数字。所有默认值均为假设，用于比较方案。页面离线计算，不读取屏幕、不连接模型。
+    </p>
+    <div class="grid">
+      <section>
+        <h2>调整每天的处理量</h2>
+        <form id="form">
+          <label
+            >采集会话时长（小时）<input
+              id="hours"
+              type="number"
+              min="0"
+              max="24"
+              step="any"
+              value="8"
+          /></label>
+          <label
+            >抽样间隔（秒）<input
+              id="gap"
+              type="number"
+              min="0.1"
+              step="any"
+              value="5"
+          /></label>
+          <label
+            >画面有明显变化的比例（%）<input
+              id="diff"
+              type="number"
+              min="0"
+              max="100"
+              step="any"
+              value="10"
+          /></label>
+          <label
+            >去重后有新内容的比例（%）<input
+              id="novel"
+              type="number"
+              min="0"
+              max="100"
+              step="any"
+              value="20"
+          /></label>
+          <label
+            >端上难判断且允许上云的比例（%）<input
+              id="cloud"
+              type="number"
+              min="0"
+              max="100"
+              step="any"
+              value="10"
+          /></label>
+          <label
+            >每日云请求上限（次）<input
+              id="cap"
+              type="number"
+              min="0"
+              step="1"
+              value="20"
+          /></label>
+          <hr />
+          <h2>云端文本模型</h2>
+          <label
+            >单次输入 token<input
+              id="it"
+              type="number"
+              min="0"
+              step="1"
+              value="800"
+          /></label>
+          <label
+            >单次输出 token<input
+              id="ot"
+              type="number"
+              min="0"
+              step="1"
+              value="120"
+          /></label>
+          <label
+            >每百万输入 token（元）<input
+              id="ip"
+              type="number"
+              min="0"
+              step="any"
+              value="2"
+          /></label>
+          <label
+            >每百万输出 token（元）<input
+              id="op"
+              type="number"
+              min="0"
+              step="any"
+              value="8"
+          /></label>
+          <button type="button" id="offline">全端上</button>
+          <button type="reset">恢复示例</button>
+        </form>
+      </section>
+      <section aria-live="polite">
+        <h2>处理次数估算</h2>
+        <div id="counts"></div>
+        <div class="tally">
+          <small>每 30 天 · 可选的云端判断费用</small
+          ><strong id="bill">—</strong><small id="detail"></small>
+        </div>
+        <p id="units"></p>
+        <p id="limit" class="note"></p>
+        <small
+          >示例单价不代表厂商报价。按每个疑难片段发一次纯文本请求估算，日调用数取整。未包含图片
+          token、对话、重试、向量化、存储、硬件、电费和 API 最低消费。</small
+        >
+      </section>
+    </div>
+    <section>
+      <h2>端上模型要验证什么</h2>
+      <ol>
+        <li>
+          <b>先测漏记。</b>
+          用虚构对话覆盖改期、取消、同名、否定和代词。对比轻规则、轻量分类器和小模型三组，独立统计重要事件召回率和误提醒次数。
+        </li>
+        <li>
+          <b>再测耗电与延迟。</b>
+          对相同片段逐项测画面比较、文字识别、分类和模型推理，记录
+          P95、峰值内存和每小时增量电耗。测量时包含冷启动。
+        </li>
+        <li>
+          <b>最后决定上云比例。</b>
+          没有单独授权或预算用完时，将有价值但不确定的事件留在本机待核对。降低调用量不能以丢掉关键约定为代价。
+        </li>
+      </ol>
+    </section>
+    <footer>
+      计算仅使用本页输入。该估算不代表已经在手机或电脑上跑过真实模型。
+    </footer>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      val = (id) => Number(el(id).value),
+      n = (x) => x.toLocaleString("zh-CN");
+    function estimate(h, g, d, v, c, k, t, o, p, q) {
+      const samples = Math.round((h * 3600) / g),
+        ocr = Math.round((samples * d) / 100),
+        jev = Math.round((ocr * v) / 100),
+        pending = Math.round((jev * c) / 100),
+        calls = Math.min(pending, k);
+      return {
+        samples,
+        ocr,
+        jev,
+        pending,
+        calls,
+        fee: (calls * 30 * (t * p + o * q)) / 1000000,
+      };
+    }
+    function calculate() {
+      if (
+        !el("form").checkValidity() ||
+        [...el("form").querySelectorAll("input")].some((x) => x.value === "")
+      ) {
+        el("counts").textContent = "请填写范围内的数字。";
+        for (const id of ["bill", "detail", "units", "limit"])
+          el(id).textContent = "—";
+        return;
+      }
+      const x = estimate(
+        ...[
+          "hours",
+          "gap",
+          "diff",
+          "novel",
+          "cloud",
+          "cap",
+          "it",
+          "ot",
+          "ip",
+          "op",
+        ].map(val),
+      );
+      el("counts").innerHTML = [
+        "采样画面",
+        "本机 OCR",
+        "端上 JEV",
+        "云端文本判断",
+      ]
+        .map((name, i) => {
+          const count = [x.samples, x.ocr, x.jev, x.calls][i];
+          return (
+            '<div class="line"><span>' +
+            name +
+            "</span><b>" +
+            n(count) +
+            ' 次</b></div><div class="track"><i style="width:' +
+            (100 * count) / Math.max(1, x.samples) +
+            '%"></i></div>'
+          );
+        })
+        .join("");
+      el("bill").textContent = "¥ " + x.fee.toFixed(2);
+      el("detail").textContent = "每月约 " + n(x.calls * 30) + " 次云端判断";
+      el("units").textContent =
+        "月输入 " +
+        n(x.calls * 30 * val("it")) +
+        " token，输出 " +
+        n(x.calls * 30 * val("ot")) +
+        " token。";
+      el("limit").textContent =
+        x.pending > x.calls
+          ? "按当前上限，每天约有 " +
+            n(x.pending - x.calls) +
+            " 个片段需留在本机待核对。"
+          : x.calls
+            ? "云端只处理已允许的疑难片段。端上耗电与漏记率需另测。"
+            : "当前云端推理费为零。端上推理仍占用内存、电量与处理时间。";
+    }
+    el("form").oninput = calculate;
+    el("form").onreset = () => setTimeout(calculate);
+    el("offline").onclick = () => {
+      el("cloud").value = 0;
+      calculate();
+    };
+    calculate();
+  </script>
+</html>

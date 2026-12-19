@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>TimeTrace · 合成评测</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f5f7f6;
+        color: #172d33;
+        font:
+          15px/1.6 system-ui,
+          "PingFang SC",
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 42px 22px;
+      }
+      header {
+        border-top: 3px solid #134f4d;
+        padding: 16px 0 22px;
+      }
+      small,
+      span,
+      footer {
+        display: block;
+        color: #597078;
+        font-size: 13px;
+      }
+      header small {
+        letter-spacing: 0.09em;
+        font-weight: 650;
+        color: #17564e;
+      }
+      h1 {
+        margin: 12px 0 18px;
+        font-size: clamp(23px, 4vw, 34px);
+        font-weight: 670;
+        line-height: 1.4;
+      }
+      p {
+        margin: 8px 0;
+      }
+      section {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      article {
+        flex: 1;
+        min-width: 111px;
+        padding: 15px 18px;
+        border-radius: 12px;
+        background: #fff;
+        border: 1px solid #dce7e4;
+      }
+      article strong {
+        font-size: 26px;
+        letter-spacing: -0.03em;
+      }
+      article:first-child {
+        background: #114d48;
+        color: #fff;
+      }
+      article:first-child small {
+        color: #e2f7ee;
+      }
+      aside {
+        margin: 16px 0 20px;
+        background: #e7f1e9;
+        padding: 15px 19px;
+        border-radius: 10px;
+      }
+      button,
+      input,
+      select {
+        border: 1px solid #d0dddb;
+        color: #163233;
+        background: white;
+        min-height: 39px;
+        padding: 8px 13px;
+        font: inherit;
+        border-radius: 8px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        color: white;
+        background: #154c4b;
+        border-color: #154c4b;
+      }
+      input {
+        flex: 1;
+        min-width: 155px;
+      }
+      nav {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        margin: 10px 0;
+      }
+      td,
+      th {
+        padding: 14px 17px;
+        text-align: left;
+        border-bottom: 1px solid #e1eae8;
+        vertical-align: middle;
+      }
+      th {
+        color: #43625e;
+        font-size: 13px;
+        background: #e7eeeb;
+      }
+      td:nth-child(2) {
+        width: 32%;
+      }
+      td:last-child,
+      th:last-child {
+        width: 93px;
+        text-align: right;
+      }
+      td strong {
+        font-weight: 550;
+      }
+      b {
+        padding: 4px 8px;
+        font-size: 13px;
+        white-space: nowrap;
+        border-radius: 6px;
+      }
+      .ok {
+        background: #ebf7ef;
+        color: #156341;
+      }
+      .muted {
+        background: #f1f2f4;
+        color: #566072;
+      }
+      .fix {
+        background: #e1efff;
+        color: #245986;
+      }
+      footer {
+        padding-top: 12px;
+      }
+      #count {
+        margin-left: auto;
+      }
+      a {
+        color: #185e57;
+      }
+      tr[hidden] {
+        display: none;
+      }
+      @media (max-width: 570px) {
+        main {
+          padding: 24px 12px;
+        }
+        article {
+          min-width: 43%;
+          padding: 10px;
+        }
+        td,
+        th {
+          padding: 11px 8px;
+          font-size: 14px;
+        }
+        th:last-child,
+        td:last-child {
+          width: 68px;
+        }
+        button,
+        select {
+          font-size: 14px;
+          padding: 6px 10px;
+        }
+      }
+      td {
+        overflow-wrap: anywhere;
+      }
+      .bad {
+        background: #fce9e5;
+        color: #993322;
+      }
+      input[type="file"] {
+        width: 100%;
+      }
+      section[hidden],
+      [hidden] {
+        display: none;
+      }
+      select {
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <small>TIMETRACE　/　MEMORY EVAL</small>
+        <h1>记忆评测</h1>
+        <p>选择评测工具生成的 JSON 报告。文件只在当前页面读取，关闭后清除。</p>
+        <label
+          >本地报告
+          <input type="file" id="report" accept=".json,application/json"
+        /></label>
+        <p id="notice" role="status"></p>
+      </header>
+      <div id="panel" hidden>
+        <section id="metrics"></section>
+        <aside id="detail"></aside>
+        <section>
+          <input
+            id="q"
+            type="search"
+            placeholder="查找用例编号"
+            aria-label="查找用例编号"
+          />
+          <select id="group" aria-label="类别"></select>
+          <select id="state" aria-label="结果">
+            <option value="">全部结果</option>
+            <option value="fail">失败</option>
+            <option value="fixed">已修复</option>
+            <option value="regressions">新增失败</option>
+            <option value="pass">通过</option>
+          </select>
+          <span id="count" aria-live="polite"></span>
+        </section>
+        <table>
+          <thead>
+            <tr>
+              <th>用例</th>
+              <th>分组</th>
+              <th>结果</th>
+            </tr>
+          </thead>
+          <tbody id="items"></tbody>
+        </table>
+        <footer>
+          模拟协议只验证工具调用。不同模型和不同用例集应分别评估。
+        </footer>
+      </div>
+    </main>
+    <script>
+      const el = (id) => document.getElementById(id);
+      const groups = {
+        recall: "记忆召回",
+        extract: "事件提取",
+        agenda: "提醒选择",
+        lifecycle: "收件与撤销",
+        protocol: "工具协议",
+        route: "模型路由",
+      };
+      const statusText = {
+        pass: "通过",
+        forbidden: "出现禁用内容",
+        missing: "未命中预期",
+      };
+      function append(parent, tag, text) {
+        const child = document.createElement(tag);
+        child.textContent = text;
+        parent.append(child);
+        return child;
+      }
+      function filter() {
+        const state = el("state").value,
+          group = el("group").value,
+          q = el("q").value.trim().toLowerCase();
+        let n = 0;
+        for (const row of el("items").rows) {
+          row.hidden = Boolean(
+            (state && !row.classList.contains(state)) ||
+              (group && group !== row.dataset.group) ||
+              !row.cells[0].textContent.toLowerCase().includes(q),
+          );
+          if (!row.hidden) n++;
+        }
+        el("count").textContent = "显示 " + n + " 项";
+      }
+      function show(report) {
+        const { results, model, regressions = [], fixed = [] } = report;
+        if (
+          !Array.isArray(results) ||
+          !results.length ||
+          !model ||
+          !results.every(
+            (r) =>
+              typeof r.id === "string" &&
+              Object.hasOwn(groups, r.type) &&
+              Object.hasOwn(statusText, r.result),
+          ) ||
+          new Set(results.map((r) => r.id)).size !== results.length
+        )
+          throw Error("invalid results");
+        const failed = results.filter((r) => r.result !== "pass").length;
+        const stats = [
+          ["通过", results.length - failed],
+          ["失败", failed],
+          ["总数", results.length],
+        ];
+        if (report.regressions)
+          stats.push(
+            ["新增失败", regressions.length],
+            ["已修复", fixed.length],
+          );
+        el("metrics").replaceChildren();
+        for (const [name, value] of stats) {
+          const card = append(el("metrics"), "article", "");
+          append(card, "small", name);
+          append(card, "strong", value);
+        }
+        el("detail").textContent =
+          model === "not_run"
+            ? "离线与模拟协议评测 · 真实模型未测"
+            : "本地模型 · " + model;
+        el("group").replaceChildren(new Option("全部分组", ""));
+        for (const key of new Set(results.map((r) => r.type)))
+          el("group").add(new Option(groups[key], key));
+        el("items").replaceChildren();
+        for (const { id, type, result } of results) {
+          const row = el("items").insertRow();
+          row.dataset.group = type;
+          const ok = result === "pass";
+          row.classList.add(ok ? "pass" : "fail");
+          const first = row.insertCell();
+          first.textContent = id;
+          if (fixed.includes(id)) {
+            row.classList.add("fixed");
+            append(first, "small", "已修复");
+          }
+          if (regressions.includes(id)) {
+            row.classList.add("regressions");
+            append(first, "small", "新增失败");
+          }
+          row.insertCell().textContent = groups[type];
+          append(row.insertCell(), "b", statusText[result]).className = ok
+            ? "ok"
+            : "bad";
+        }
+        el("state").value = el("q").value = "";
+        filter();
+        el("panel").hidden = false;
+      }
+      el("report").onchange = async (event) => {
+        const file = event.target.files[0];
+        el("panel").hidden = true;
+        el("notice").textContent = "";
+        if (!file) return;
+        try {
+          show(JSON.parse(await file.text()));
+        } catch {
+          el("notice").textContent =
+            "无法读取报告，请选择评测命令生成的完整 JSON 文件。";
+        }
+      };
+      el("q").oninput = el("group").onchange = el("state").onchange = filter;
+    </script>
+  </body>
+</html>

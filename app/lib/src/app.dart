@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'features/memory/local_share.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -41,6 +42,7 @@ class _TimetraceAppState extends ConsumerState<TimetraceApp>
     _presentation = ref.read(windowPresentationProvider);
     _setup();
     if (Platform.isWindows) {
+      ref.read(sharingProvider);
       unawaited(_refreshMaterialSignals());
       // Registry preferences have no Flutter notification on Windows.
       // Refresh while focused too, so changes made without switching windows

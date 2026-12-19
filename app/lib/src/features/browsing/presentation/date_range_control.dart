@@ -139,7 +139,7 @@ class _DateRangeControlState extends State<DateRangeControl> {
                           ),
                           _rangeItem(
                             context,
-                            label: '近 7 天',
+                            label: '本周',
                             selected: selection.range == DateRange.week,
                             onPressed: enabled
                                 ? () => onRange(DateRange.week)
@@ -147,7 +147,7 @@ class _DateRangeControlState extends State<DateRangeControl> {
                           ),
                           _rangeItem(
                             context,
-                            label: '近 30 天',
+                            label: '本月',
                             selected: selection.range == DateRange.month,
                             onPressed: enabled
                                 ? () => onRange(DateRange.month)
@@ -344,9 +344,9 @@ String _selectionLabel(DateRangeSelection selection, DateTime today) {
       final day = today.subtract(const Duration(days: 1));
       return '昨天 · ${day.month}月${day.day}日';
     case DateRange.week:
-      return '近 7 天';
+      return '本周';
     case DateRange.month:
-      return '近 30 天';
+      return '本月';
     case DateRange.custom:
       final day = selection.effectiveDay;
       return '${day.month}月${day.day}日 · 周${'一二三四五六日'[day.weekday - 1]}';
